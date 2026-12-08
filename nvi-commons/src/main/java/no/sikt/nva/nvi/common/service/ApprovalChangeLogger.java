@@ -5,7 +5,10 @@ import static java.util.function.Predicate.not;
 import java.net.URI;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
+import no.sikt.nva.nvi.common.model.NviCreator;
 import no.sikt.nva.nvi.common.service.model.Approval;
 import no.sikt.nva.nvi.common.service.model.ApprovalResetReason;
 import no.sikt.nva.nvi.common.service.model.Candidate;
@@ -38,15 +41,76 @@ final class ApprovalChangeLogger {
             .filter(not(id -> updatedCandidate.getInstitutionPoints(id).isPresent()))
             .toList();
     LOGGER.info(
-        "Approval changes for candidate {}: resetReasons={}, creatorShares={}->{}, reset={},"
-            + " kept={}, removed={}",
+        "Approval changes for candidate {}: resetReasons={}, changes={}, creatorShares={}->{},"
+            + " reset={}, kept={}, removed={}",
         candidate.identifier(),
         resetReasons,
+        describeChanges(candidate, updatedCandidate),
         candidate.getCreatorShareCount(),
         updatedCandidate.getCreatorShareCount(),
         describeInstitutions(candidate, updatedCandidate, resetInstitutionIds),
         describeInstitutions(candidate, updatedCandidate, keptInstitutionIds),
         describeInstitutions(candidate, updatedCandidate, removedInstitutionIds));
+  }
+
+  private static List<String> describeChanges(Candidate candidate, Candidate updatedCandidate) {
+    var creators = describeCreators(candidate);
+    var updatedCreators = describeCreators(updatedCandidate);
+    return Stream.of(
+            describeChange(
+                "channel", describeChannel(candidate), describeChannel(updatedCandidate)),
+            describeChange(
+                "instanceType",
+                candidate.getPublicationType(),
+                updatedCandidate.getPublicationType()),
+            describeChange("year", getYear(candidate), getYear(updatedCandidate)),
+            describeChange(
+                "creators removed -> added",
+                difference(creators, updatedCreators),
+                difference(updatedCreators, creators)))
+        .flatMap(Optional::stream)
+        .toList();
+  }
+
+  private static Optional<String> describeChange(String name, Object before, Object after) {
+    return Objects.equals(before, after)
+        ? Optional.empty()
+        : Optional.of("%s: %s -> %s".formatted(name, before, after));
+  }
+
+  private static String describeChannel(Candidate candidate) {
+    return Optional.ofNullable(candidate.getPublicationChannel())
+        .map(channel ->
+            "%s (%s, %s)".formatted(channel.id(), channel.channelType(), channel.scientificValue()))
+        .orElse(null);
+  }
+
+  private static String getYear(Candidate candidate) {
+    return candidate.publicationDetails().publicationDate().year();
+  }
+
+  private static List<String> describeCreators(Candidate candidate) {
+    return candidate.publicationDetails().nviCreators().stream()
+        .map(ApprovalChangeLogger::describeCreator)
+        .toList();
+  }
+
+  private static String describeCreator(NviCreator creator) {
+    var creatorKey = creator.isVerified() ? getIdentifier(creator.id()) : creator.name();
+    var affiliations =
+        creator.nviAffiliations().stream()
+            .map(ApprovalChangeLogger::getIdentifier)
+            .sorted()
+            .toList();
+    return "%s %s".formatted(creatorKey, affiliations);
+  }
+
+  private static List<String> difference(Collection<String> values, Collection<String> others) {
+    return values.stream().filter(not(others::contains)).toList();
+  }
+
+  private static String getIdentifier(URI uri) {
+    return UriWrapper.fromUri(uri).getLastPathElement();
   }
 
   private static List<String> describeInstitutions(
@@ -65,7 +129,7 @@ final class ApprovalChangeLogger {
             .orElse(NO_PREVIOUS_APPROVAL);
     return "%s: %s, points %s -> %s"
         .formatted(
-            UriWrapper.fromUri(institutionId).getLastPathElement(),
+            getIdentifier(institutionId),
             previousStatus,
             candidate.getPointValueForInstitution(institutionId),
             updatedCandidate.getPointValueForInstitution(institutionId));
