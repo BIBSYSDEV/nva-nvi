@@ -9,6 +9,7 @@ import static no.sikt.nva.nvi.common.UpsertRequestFixtures.createUpsertCandidate
 import static no.sikt.nva.nvi.common.UpsertRequestFixtures.createUpsertNonCandidateRequest;
 import static no.sikt.nva.nvi.common.db.PeriodRepositoryFixtures.setupClosedPeriod;
 import static no.sikt.nva.nvi.common.db.PeriodRepositoryFixtures.setupFuturePeriod;
+import static no.sikt.nva.nvi.common.db.PeriodRepositoryFixtures.setupOpenPeriod;
 import static no.sikt.nva.nvi.common.dto.AllowedOperationFixtures.CURATOR_CAN_FINALIZE_APPROVAL;
 import static no.sikt.nva.nvi.common.dto.AllowedOperationFixtures.CURATOR_CAN_ONLY_REJECT;
 import static no.sikt.nva.nvi.common.model.CandidateFixtures.randomApplicableCandidateRequestBuilder;
@@ -21,6 +22,7 @@ import static no.sikt.nva.nvi.common.model.NviCreatorFixtures.verifiedCopyOf;
 import static no.sikt.nva.nvi.common.model.NviCreatorFixtures.verifiedNviCreatorFrom;
 import static no.sikt.nva.nvi.common.model.OrganizationFixtures.createOrganizationWithSubUnit;
 import static no.sikt.nva.nvi.common.model.OrganizationFixtures.randomTopLevelOrganization;
+import static no.sikt.nva.nvi.common.model.PublicationDateFixtures.randomPublicationDateDtoInYear;
 import static no.sikt.nva.nvi.common.model.UserInstanceFixtures.createCuratorUserInstance;
 import static no.sikt.nva.nvi.common.model.UsernameFixtures.randomUsername;
 import static no.sikt.nva.nvi.test.TestUtils.CURRENT_YEAR;
@@ -414,6 +416,67 @@ class CandidateApprovalTest extends CandidateTestSetup {
         .extractingByKey(organization.id())
         .extracting(Approval::status)
         .isEqualTo(ApprovalStatus.APPROVED);
+  }
+
+  @Test
+  void shouldOnlyResetApprovalForInstitutionWithChangedPoints() {
+    var organization = randomTopLevelOrganization();
+    var otherOrganization = randomTopLevelOrganization();
+    Map<Organization, Collection<NviCreator>> creatorMap =
+        Map.of(
+            organization,
+            List.of(verifiedNviCreatorFrom(organization)),
+            otherOrganization,
+            List.of(verifiedNviCreatorFrom(otherOrganization)));
+    var requestBuilder =
+        setupApprovedCandidateAndReturnRequestBuilder(organization.id(), creatorMap);
+    var request = requestBuilder.build();
+    var candidate = candidateService.getCandidateByPublicationId(request.publicationId());
+    scenario.updateApprovalStatus(
+        candidate.identifier(), ApprovalStatus.APPROVED, otherOrganization.id());
+
+    var updatedPoints =
+        request.pointCalculation().institutionPoints().stream()
+            .map(points -> withIncreasedPointsFor(otherOrganization.id(), points))
+            .toList();
+    var updatedCandidate =
+        scenario.upsertCandidate(requestBuilder.withPoints(updatedPoints).build());
+
+    assertThat(updatedCandidate.approvals().get(organization.id()).status())
+        .isEqualTo(ApprovalStatus.APPROVED);
+    assertThat(updatedCandidate.approvals().get(otherOrganization.id()).status())
+        .isEqualTo(ApprovalStatus.PENDING);
+  }
+
+  @Test
+  void shouldResetApprovalWhenPublicationYearChanges() {
+    var organization = randomTopLevelOrganization();
+    Map<Organization, Collection<NviCreator>> creatorMap =
+        Map.of(organization, List.of(verifiedNviCreatorFrom(organization)));
+    var requestBuilder =
+        setupApprovedCandidateAndReturnRequestBuilder(organization.id(), creatorMap);
+    var nextYear = CURRENT_YEAR + 1;
+    setupOpenPeriod(scenario, nextYear);
+
+    var updatedRequest =
+        requestBuilder.withPublicationDate(randomPublicationDateDtoInYear(nextYear)).build();
+    var updatedCandidate = scenario.upsertCandidate(updatedRequest);
+
+    assertThat(updatedCandidate.approvals())
+        .hasSize(1)
+        .extractingByKey(organization.id())
+        .extracting(Approval::status)
+        .isEqualTo(ApprovalStatus.PENDING);
+  }
+
+  private static InstitutionPoints withIncreasedPointsFor(
+      URI institutionId, InstitutionPoints points) {
+    return points.institutionId().equals(institutionId)
+        ? new InstitutionPoints(
+            points.institutionId(),
+            points.institutionPoints().add(BigDecimal.ONE),
+            points.creatorAffiliationPoints())
+        : points;
   }
 
   @Test

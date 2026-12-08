@@ -400,9 +400,51 @@ public record Candidate(
       UpsertNviCandidateRequest request, Candidate candidate) {
     return publicationChannelIsUpdated(request, candidate)
         || instanceTypeIsUpdated(request, candidate)
-        || creatorsAreUpdated(request, candidate)
-        || hasChangeInTopLevelOrganizations(request, candidate)
+        || creatorsOrInstitutionsAreUpdated(request, candidate)
         || publicationYearIsUpdated(request, candidate);
+  }
+
+  private static boolean creatorsOrInstitutionsAreUpdated(
+      UpsertNviCandidateRequest request, Candidate candidate) {
+    var isUpdated =
+        creatorsAreUpdated(request, candidate)
+            || hasChangeInTopLevelOrganizations(request, candidate);
+    return isUpdated && !onlyAddsInstitutions(request, candidate);
+  }
+
+  private static boolean onlyAddsInstitutions(
+      UpsertNviCandidateRequest request, Candidate candidate) {
+    var requestInstitutionIds = getInstitutionIds(request.pointCalculation().institutionPoints());
+    return getInstitutionIds(candidate.getInstitutionPoints()).stream()
+        .allMatch(
+            institutionId ->
+                requestInstitutionIds.contains(institutionId)
+                    && hasSameCreatorsForInstitution(request, candidate, institutionId));
+  }
+
+  private static Set<URI> getInstitutionIds(Collection<InstitutionPoints> institutionPoints) {
+    return institutionPoints.stream()
+        .map(InstitutionPoints::institutionId)
+        .collect(Collectors.toSet());
+  }
+
+  private static boolean hasSameCreatorsForInstitution(
+      UpsertNviCandidateRequest request, Candidate candidate, URI institutionId) {
+    var currentCreators = candidate.publicationDetails().nviCreators();
+    return getCreatorKeysForInstitution(currentCreators, institutionId)
+        .equals(getCreatorKeysForInstitution(request.nviCreators(), institutionId));
+  }
+
+  private static Set<String> getCreatorKeysForInstitution(
+      Collection<NviCreator> creators, URI institutionId) {
+    return creators.stream()
+        .filter(NviCreator.isAffiliatedWithTopLevelOrganization(institutionId))
+        .map(Candidate::toCreatorKey)
+        .collect(Collectors.toSet());
+  }
+
+  private static String toCreatorKey(NviCreator creator) {
+    return creator.isVerified() ? creator.id().toString() : creator.name();
   }
 
   private static boolean publicationChannelIsUpdated(
@@ -428,14 +470,9 @@ public record Candidate(
 
   private static boolean hasChangeInTopLevelOrganizations(
       UpsertNviCandidateRequest request, Candidate candidate) {
-    var oldTopLevelOrganizations =
-        candidate.getInstitutionPoints().stream()
-            .map(InstitutionPoints::institutionId)
-            .collect(Collectors.toSet());
+    var oldTopLevelOrganizations = getInstitutionIds(candidate.getInstitutionPoints());
     var newTopLevelOrganizations =
-        request.pointCalculation().institutionPoints().stream()
-            .map(InstitutionPoints::institutionId)
-            .collect(Collectors.toSet());
+        getInstitutionIds(request.pointCalculation().institutionPoints());
     return !oldTopLevelOrganizations.equals(newTopLevelOrganizations);
   }
 
