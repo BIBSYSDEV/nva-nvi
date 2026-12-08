@@ -102,7 +102,8 @@ public class CandidateService {
               .map(Approval::toDao)
               .toList();
       var approvalsToDelete = getApprovalsToDelete(candidate, updatedCandidate);
-      logApprovalChanges(candidate, updatedCandidate, resetReasons, institutionsToReset);
+      logApprovalChanges(
+          candidate, updatedCandidate, resetReasons, institutionsToReset, approvalsToDelete);
 
       candidateRepository.updateCandidateAggregate(
           updatedCandidate.toDao(), approvalsToReset, approvalsToDelete, emptyList());
@@ -112,7 +113,8 @@ public class CandidateService {
           candidate.createResetApprovalsForInstitutions(institutionsToReset).stream()
               .map(Approval::toDao)
               .toList();
-      logApprovalChanges(candidate, updatedCandidate, resetReasons, institutionsToReset);
+      logApprovalChanges(
+          candidate, updatedCandidate, resetReasons, institutionsToReset, emptyList());
       candidateRepository.updateCandidateAggregate(
           updatedCandidate.toDao(), approvalsToReset, emptyList(), emptyList());
     }

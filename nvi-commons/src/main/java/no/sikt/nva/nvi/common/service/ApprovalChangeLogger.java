@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import no.sikt.nva.nvi.common.db.ApprovalStatusDao;
 import no.sikt.nva.nvi.common.model.NviCreator;
 import no.sikt.nva.nvi.common.service.model.Approval;
 import no.sikt.nva.nvi.common.service.model.ApprovalResetReason;
@@ -30,7 +31,8 @@ final class ApprovalChangeLogger {
       Candidate candidate,
       Candidate updatedCandidate,
       Collection<ApprovalResetReason> resetReasons,
-      Collection<InstitutionPoints> institutionsToReset) {
+      Collection<InstitutionPoints> institutionsToReset,
+      Collection<ApprovalStatusDao> approvalsToDelete) {
     var resetInstitutionIds =
         institutionsToReset.stream().map(InstitutionPoints::institutionId).toList();
     var keptInstitutionIds =
@@ -39,8 +41,8 @@ final class ApprovalChangeLogger {
             .filter(not(resetInstitutionIds::contains))
             .toList();
     var removedInstitutionIds =
-        candidate.approvals().keySet().stream()
-            .filter(not(id -> updatedCandidate.getInstitutionPoints(id).isPresent()))
+        approvalsToDelete.stream()
+            .map(approval -> approval.approvalStatus().institutionId())
             .toList();
     var creators = getAffiliationsByCreator(candidate);
     var updatedCreators = getAffiliationsByCreator(updatedCandidate);
