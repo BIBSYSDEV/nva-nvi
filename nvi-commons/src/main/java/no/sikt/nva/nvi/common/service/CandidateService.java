@@ -3,10 +3,11 @@ package no.sikt.nva.nvi.common.service;
 import static java.util.Collections.emptyList;
 import static java.util.UUID.randomUUID;
 import static no.sikt.nva.nvi.common.db.DynamoRepository.defaultDynamoClient;
+import static no.sikt.nva.nvi.common.service.ApprovalChangeLogger.logApprovalChanges;
 import static no.sikt.nva.nvi.common.service.NviPeriodService.findByPublishingYear;
+import static no.sikt.nva.nvi.common.service.model.Candidate.findResetReasons;
 import static no.sikt.nva.nvi.common.service.model.Candidate.getApprovalsToDelete;
 import static no.sikt.nva.nvi.common.service.model.Candidate.getUpdatedInstitutionPoints;
-import static no.sikt.nva.nvi.common.service.model.Candidate.shouldResetCandidate;
 
 import java.net.URI;
 import java.time.Instant;
@@ -92,14 +93,17 @@ public class CandidateService {
   private void updateCandidate(
       UpsertNviCandidateRequest request, Candidate candidate, NviPeriod targetPeriod) {
     var updatedCandidate = candidate.apply(request, targetPeriod);
-    if (shouldResetCandidate(request, candidate) || !candidate.isApplicable()) {
-      LOGGER.info("Resetting all approvals for candidate {}", candidate.identifier());
+    var resetReasons = findResetReasons(request, candidate);
+    var shouldResetAllApprovals = !resetReasons.isEmpty();
+    if (shouldResetAllApprovals) {
       var institutionsToReset = updatedCandidate.getInstitutionPoints();
       var approvalsToReset =
           candidate.createResetApprovalsForInstitutions(institutionsToReset).stream()
               .map(Approval::toDao)
               .toList();
       var approvalsToDelete = getApprovalsToDelete(candidate, updatedCandidate);
+      logApprovalChanges(
+          candidate, updatedCandidate, resetReasons, institutionsToReset, approvalsToDelete);
 
       candidateRepository.updateCandidateAggregate(
           updatedCandidate.toDao(), approvalsToReset, approvalsToDelete, emptyList());
@@ -109,10 +113,8 @@ public class CandidateService {
           candidate.createResetApprovalsForInstitutions(institutionsToReset).stream()
               .map(Approval::toDao)
               .toList();
-      LOGGER.info(
-          "Resetting individual approvals for candidate {}: {}",
-          candidate.identifier(),
-          approvalsToReset);
+      logApprovalChanges(
+          candidate, updatedCandidate, resetReasons, institutionsToReset, emptyList());
       candidateRepository.updateCandidateAggregate(
           updatedCandidate.toDao(), approvalsToReset, emptyList(), emptyList());
     }
