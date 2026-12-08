@@ -2,6 +2,7 @@ package no.sikt.nva.nvi.common.service;
 
 import static no.sikt.nva.nvi.common.db.PeriodRepositoryFixtures.setupOpenPeriod;
 import static no.sikt.nva.nvi.common.model.CandidateFixtures.randomApplicableCandidateRequestBuilder;
+import static no.sikt.nva.nvi.common.model.NviCreatorFixtures.unverifiedNviCreatorFrom;
 import static no.sikt.nva.nvi.common.model.NviCreatorFixtures.verifiedNviCreatorFrom;
 import static no.sikt.nva.nvi.common.model.OrganizationFixtures.randomTopLevelOrganization;
 import static no.sikt.nva.nvi.common.model.PublicationDateFixtures.randomPublicationDateDtoInYear;
@@ -55,6 +56,30 @@ class ApprovalChangeLoggerTest extends CandidateTestSetup {
         .contains("resetReasons=[PUBLICATION_CHANNEL, PUBLICATION_YEAR]")
         .contains(expectedChannelChange)
         .contains("year: %s -> %s".formatted(CURRENT_YEAR, nextYear));
+  }
+
+  @Test
+  void shouldNotLogChangedCreatorsWhenUnverifiedCreatorsWithSameNameAreReordered() {
+    var organization = randomTopLevelOrganization();
+    var verifiedCreator = verifiedNviCreatorFrom(organization);
+    var firstCreator = unverifiedNviCreatorFrom(organization, organization.hasPart().get(0).id());
+    var secondCreator =
+        firstCreator
+            .copy()
+            .withNviAffiliations(List.of(organization.hasPart().get(1).id()))
+            .build();
+    var requestBuilder =
+        randomApplicableCandidateRequestBuilder(
+            Map.of(organization, List.of(verifiedCreator, firstCreator, secondCreator)));
+    scenario.upsertCandidate(requestBuilder.build());
+    var logRecorder = LogRecorder.forClass(ApprovalChangeLogger.class);
+
+    var reorderedRequest =
+        requestBuilder.withNviCreators(verifiedCreator, secondCreator, firstCreator).build();
+    scenario.upsertCandidate(reorderedRequest);
+
+    assertThat(logRecorder.asString())
+        .contains("creatorsAdded=[], creatorsRemoved=[], creatorsChanged=[]");
   }
 
   private static PublicationChannelDto journalWithId(URI channelId) {

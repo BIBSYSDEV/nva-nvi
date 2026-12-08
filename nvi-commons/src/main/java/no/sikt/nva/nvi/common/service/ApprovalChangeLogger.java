@@ -4,6 +4,7 @@ import static java.util.function.Predicate.not;
 
 import java.net.URI;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -95,6 +96,7 @@ final class ApprovalChangeLogger {
 
   private static Map<String, String> getAffiliationsByCreator(Candidate candidate) {
     return candidate.publicationDetails().nviCreators().stream()
+        .sorted(Comparator.comparing(ApprovalChangeLogger::describeAffiliations))
         .collect(
             Collectors.toMap(
                 ApprovalChangeLogger::getCreatorKey,
