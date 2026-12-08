@@ -129,6 +129,24 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
     assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.REJECTED);
   }
 
+  @Test
+  void shouldResetApprovalWhenOneOfTwoUnverifiedCreatorsWithSameNameIsRemoved() {
+    var name = randomString();
+    var unverifiedCreator = unverifiedCreatorWithName(name, existingInstitution);
+    var creatorAtAddedInstitution = creatorAffiliatedWith(randomContributorId(), addedInstitution);
+    var candidate =
+        evaluate(
+            unverifiedCreator,
+            unverifiedCreatorWithName(name, existingInstitution),
+            creatorAtAddedInstitution);
+    scenario.updateApprovalStatus(
+        candidate.identifier(), ApprovalStatus.REJECTED, existingInstitution.id());
+
+    var updatedCandidate = evaluate(unverifiedCreator, creatorAtAddedInstitution);
+
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.PENDING);
+  }
+
   private static SampleExpandedContributor creatorAffiliatedWith(
       URI creatorId, Organization... affiliations) {
     return creatorBuilder(affiliations)
@@ -139,7 +157,15 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
 
   private static SampleExpandedContributor unverifiedCreatorAffiliatedWith(
       Organization... affiliations) {
-    return creatorBuilder(affiliations).withVerificationStatus("NotVerified").build();
+    return unverifiedCreatorWithName(randomString(), affiliations);
+  }
+
+  private static SampleExpandedContributor unverifiedCreatorWithName(
+      String name, Organization... affiliations) {
+    return creatorBuilder(affiliations)
+        .withNames(List.of(name))
+        .withVerificationStatus("NotVerified")
+        .build();
   }
 
   private static SampleExpandedContributor.Builder creatorBuilder(Organization... affiliations) {

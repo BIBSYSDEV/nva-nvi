@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -400,11 +401,11 @@ public record Candidate(
       UpsertNviCandidateRequest request, Candidate candidate) {
     return publicationChannelIsUpdated(request, candidate)
         || instanceTypeIsUpdated(request, candidate)
-        || creatorsOrInstitutionsAreUpdated(request, candidate)
+        || creatorsAreUpdatedForExistingInstitutions(request, candidate)
         || publicationYearIsUpdated(request, candidate);
   }
 
-  private static boolean creatorsOrInstitutionsAreUpdated(
+  private static boolean creatorsAreUpdatedForExistingInstitutions(
       UpsertNviCandidateRequest request, Candidate candidate) {
     var isUpdated =
         creatorsAreUpdated(request, candidate)
@@ -434,12 +435,13 @@ public record Candidate(
         .equals(getCreatorKeysForInstitution(request.nviCreators(), institutionId));
   }
 
-  private static Set<String> getCreatorKeysForInstitution(
+  private static List<String> getCreatorKeysForInstitution(
       Collection<NviCreator> creators, URI institutionId) {
     return creators.stream()
         .filter(NviCreator.isAffiliatedWithTopLevelOrganization(institutionId))
         .map(Candidate::toCreatorKey)
-        .collect(Collectors.toSet());
+        .sorted(Comparator.nullsFirst(Comparator.naturalOrder()))
+        .toList();
   }
 
   private static String toCreatorKey(NviCreator creator) {
