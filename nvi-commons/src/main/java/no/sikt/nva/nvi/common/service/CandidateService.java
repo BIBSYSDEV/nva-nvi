@@ -94,30 +94,20 @@ public class CandidateService {
       UpsertNviCandidateRequest request, Candidate candidate, NviPeriod targetPeriod) {
     var updatedCandidate = candidate.apply(request, targetPeriod);
     var resetReasons = findResetReasons(request, candidate);
-    var shouldResetAllApprovals = !resetReasons.isEmpty();
-    if (shouldResetAllApprovals) {
-      var institutionsToReset = updatedCandidate.getInstitutionPoints();
-      var approvalsToReset =
-          candidate.createResetApprovalsForInstitutions(institutionsToReset).stream()
-              .map(Approval::toDao)
-              .toList();
-      var approvalsToDelete = getApprovalsToDelete(candidate, updatedCandidate);
-      logApprovalChanges(
-          candidate, updatedCandidate, resetReasons, institutionsToReset, approvalsToDelete);
+    var institutionsToReset =
+        resetReasons.isEmpty()
+            ? getUpdatedInstitutionPoints(request, candidate, updatedCandidate)
+            : updatedCandidate.getInstitutionPoints();
+    var approvalsToReset =
+        candidate.createResetApprovalsForInstitutions(institutionsToReset).stream()
+            .map(Approval::toDao)
+            .toList();
+    var approvalsToDelete = getApprovalsToDelete(candidate, updatedCandidate);
+    logApprovalChanges(
+        candidate, updatedCandidate, resetReasons, institutionsToReset, approvalsToDelete);
 
-      candidateRepository.updateCandidateAggregate(
-          updatedCandidate.toDao(), approvalsToReset, approvalsToDelete, emptyList());
-    } else {
-      var institutionsToReset = getUpdatedInstitutionPoints(candidate, updatedCandidate);
-      var approvalsToReset =
-          candidate.createResetApprovalsForInstitutions(institutionsToReset).stream()
-              .map(Approval::toDao)
-              .toList();
-      logApprovalChanges(
-          candidate, updatedCandidate, resetReasons, institutionsToReset, emptyList());
-      candidateRepository.updateCandidateAggregate(
-          updatedCandidate.toDao(), approvalsToReset, emptyList(), emptyList());
-    }
+    candidateRepository.updateCandidateAggregate(
+        updatedCandidate.toDao(), approvalsToReset, approvalsToDelete, emptyList());
   }
 
   public void updateCandidate(Candidate candidate) {

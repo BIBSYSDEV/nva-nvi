@@ -378,9 +378,13 @@ public record Candidate(
   }
 
   public static List<InstitutionPoints> getUpdatedInstitutionPoints(
-      Candidate currentCandidate, Candidate updatedCandidate) {
+      UpsertNviCandidateRequest request, Candidate currentCandidate, Candidate updatedCandidate) {
+    var creatorsAreUpdated = creatorsOrInstitutionsAreUpdated(request, currentCandidate);
     return updatedCandidate.getInstitutionPoints().stream()
-        .filter(institutionPoints -> !hasSameInstitutionPoints(currentCandidate, institutionPoints))
+        .filter(institutionPoints ->
+            !hasSameInstitutionPoints(currentCandidate, institutionPoints)
+                || hasUpdatedCreators(
+                    creatorsAreUpdated, request, currentCandidate, institutionPoints))
         .toList();
   }
 
@@ -410,26 +414,23 @@ public record Candidate(
       case PREVIOUSLY_NOT_APPLICABLE -> !candidate.isApplicable();
       case PUBLICATION_CHANNEL -> publicationChannelIsUpdated(request, candidate);
       case INSTANCE_TYPE -> instanceTypeIsUpdated(request, candidate);
-      case CREATORS -> creatorsAreUpdatedForExistingInstitutions(request, candidate);
       case PUBLICATION_YEAR -> publicationYearIsUpdated(request, candidate);
     };
   }
 
-  private static boolean creatorsAreUpdatedForExistingInstitutions(
+  private static boolean creatorsOrInstitutionsAreUpdated(
       UpsertNviCandidateRequest request, Candidate candidate) {
-    var isUpdated =
-        creatorsAreUpdated(request, candidate)
-            || hasChangeInTopLevelOrganizations(request, candidate);
-    return isUpdated && !existingInstitutionsHaveSameCreators(request, candidate);
+    return creatorsAreUpdated(request, candidate)
+        || hasChangeInTopLevelOrganizations(request, candidate);
   }
 
-  private static boolean existingInstitutionsHaveSameCreators(
-      UpsertNviCandidateRequest request, Candidate candidate) {
-    var requestInstitutionIds = getInstitutionIds(request.pointCalculation().institutionPoints());
-    return getInstitutionIds(candidate.getInstitutionPoints()).stream()
-        .allMatch(institutionId ->
-            requestInstitutionIds.contains(institutionId)
-                && hasSameCreatorsForInstitution(request, candidate, institutionId));
+  private static boolean hasUpdatedCreators(
+      boolean creatorsAreUpdated,
+      UpsertNviCandidateRequest request,
+      Candidate candidate,
+      InstitutionPoints institutionPoints) {
+    return creatorsAreUpdated
+        && !hasSameCreatorsForInstitution(request, candidate, institutionPoints.institutionId());
   }
 
   private static Set<URI> getInstitutionIds(Collection<InstitutionPoints> institutionPoints) {
