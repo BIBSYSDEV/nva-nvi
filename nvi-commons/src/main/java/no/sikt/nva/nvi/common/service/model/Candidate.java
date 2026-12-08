@@ -407,7 +407,7 @@ public record Candidate(
   private static boolean isReasonToReset(
       ApprovalResetReason reason, UpsertNviCandidateRequest request, Candidate candidate) {
     return switch (reason) {
-      case NOT_APPLICABLE -> !candidate.isApplicable();
+      case PREVIOUSLY_NOT_APPLICABLE -> !candidate.isApplicable();
       case PUBLICATION_CHANNEL -> publicationChannelIsUpdated(request, candidate);
       case INSTANCE_TYPE -> instanceTypeIsUpdated(request, candidate);
       case CREATORS -> creatorsAreUpdatedForExistingInstitutions(request, candidate);

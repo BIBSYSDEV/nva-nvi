@@ -196,6 +196,17 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
         .contains("kept=[%s: APPROVED".formatted(identifierOf(existingInstitution)));
   }
 
+  @Test
+  void shouldLogRemovedInstitutionWhenItsCreatorIsRemoved() {
+    evaluate(existingCreator, creatorAffiliatedWith(randomContributorId(), addedInstitution));
+    var logRecorder = LogRecorder.forRoot(MovedOrganizationEvaluationTest.class);
+
+    evaluate(existingCreator);
+
+    assertThat(logRecorder.asString())
+        .contains("removed=[%s: PENDING".formatted(identifierOf(addedInstitution)));
+  }
+
   private static String identifierOf(Organization organization) {
     return UriWrapper.fromUri(organization.id()).getLastPathElement();
   }
