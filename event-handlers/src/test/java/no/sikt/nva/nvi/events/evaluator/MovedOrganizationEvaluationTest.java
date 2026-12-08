@@ -177,7 +177,7 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
     evaluate(existingCreator, creatorAffiliatedWith(addedCreatorId, existingInstitution));
 
     var expectedCreatorChange =
-        "creators removed -> added: [] -> [%s [%s]]"
+        "creatorsAdded=[%s (%s)], creatorsRemoved=[], creatorsChanged=[]"
             .formatted(
                 UriWrapper.fromUri(addedCreatorId).getLastPathElement(),
                 identifierOf(existingInstitution));
@@ -200,6 +200,8 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
 
     assertThat(logRecorder.asString())
         .contains("resetReasons=[]", "creatorShares=2->2")
+        .contains(
+            "creatorsChanged=[%s: ".formatted(UriWrapper.fromUri(creatorId).getLastPathElement()))
         .contains("kept=[%s: APPROVED".formatted(identifierOf(existingInstitution)));
   }
 

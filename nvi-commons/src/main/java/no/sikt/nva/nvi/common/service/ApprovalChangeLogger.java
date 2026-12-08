@@ -5,8 +5,10 @@ import static java.util.function.Predicate.not;
 import java.net.URI;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import no.sikt.nva.nvi.common.model.NviCreator;
 import no.sikt.nva.nvi.common.service.model.Approval;
@@ -40,12 +42,18 @@ final class ApprovalChangeLogger {
         candidate.approvals().keySet().stream()
             .filter(not(id -> updatedCandidate.getInstitutionPoints(id).isPresent()))
             .toList();
+    var creators = getAffiliationsByCreator(candidate);
+    var updatedCreators = getAffiliationsByCreator(updatedCandidate);
     LOGGER.info(
-        "Approval changes for candidate {}: resetReasons={}, changes={}, creatorShares={}->{},"
-            + " reset={}, kept={}, removed={}",
+        "Approval changes for candidate {}: resetReasons={}, changes={}, creatorsAdded={},"
+            + " creatorsRemoved={}, creatorsChanged={}, creatorShares={}->{}, reset={}, kept={},"
+            + " removed={}",
         candidate.identifier(),
         resetReasons,
         describeChanges(candidate, updatedCandidate),
+        describeCreatorsMissingFrom(creators, updatedCreators),
+        describeCreatorsMissingFrom(updatedCreators, creators),
+        describeCreatorsWithChangedAffiliations(creators, updatedCreators),
         candidate.getCreatorShareCount(),
         updatedCandidate.getCreatorShareCount(),
         describeInstitutions(candidate, updatedCandidate, resetInstitutionIds),
@@ -54,8 +62,6 @@ final class ApprovalChangeLogger {
   }
 
   private static List<String> describeChanges(Candidate candidate, Candidate updatedCandidate) {
-    var creators = describeCreators(candidate);
-    var updatedCreators = describeCreators(updatedCandidate);
     return Stream.of(
             describeChange(
                 "channel", describeChannel(candidate), describeChannel(updatedCandidate)),
@@ -63,11 +69,7 @@ final class ApprovalChangeLogger {
                 "instanceType",
                 candidate.getPublicationType(),
                 updatedCandidate.getPublicationType()),
-            describeChange("year", getYear(candidate), getYear(updatedCandidate)),
-            describeChange(
-                "creators removed -> added",
-                difference(creators, updatedCreators),
-                difference(updatedCreators, creators)))
+            describeChange("year", getYear(candidate), getYear(updatedCandidate)))
         .flatMap(Optional::stream)
         .toList();
   }
@@ -89,24 +91,44 @@ final class ApprovalChangeLogger {
     return candidate.publicationDetails().publicationDate().year();
   }
 
-  private static List<String> describeCreators(Candidate candidate) {
+  private static Map<String, String> getAffiliationsByCreator(Candidate candidate) {
     return candidate.publicationDetails().nviCreators().stream()
-        .map(ApprovalChangeLogger::describeCreator)
+        .collect(
+            Collectors.toMap(
+                ApprovalChangeLogger::getCreatorKey,
+                ApprovalChangeLogger::describeAffiliations,
+                "%s %s"::formatted));
+  }
+
+  private static String getCreatorKey(NviCreator creator) {
+    return creator.isVerified() ? getIdentifier(creator.id()) : String.valueOf(creator.name());
+  }
+
+  private static String describeAffiliations(NviCreator creator) {
+    return creator.nviAffiliations().stream()
+        .map(ApprovalChangeLogger::getIdentifier)
+        .sorted()
+        .collect(Collectors.joining(", ", "(", ")"));
+  }
+
+  private static List<String> describeCreatorsMissingFrom(
+      Map<String, String> creators, Map<String, String> otherCreators) {
+    return otherCreators.entrySet().stream()
+        .filter(creator -> !creators.containsKey(creator.getKey()))
+        .map(creator -> "%s %s".formatted(creator.getKey(), creator.getValue()))
         .toList();
   }
 
-  private static String describeCreator(NviCreator creator) {
-    var creatorKey = creator.isVerified() ? getIdentifier(creator.id()) : creator.name();
-    var affiliations =
-        creator.nviAffiliations().stream()
-            .map(ApprovalChangeLogger::getIdentifier)
-            .sorted()
-            .toList();
-    return "%s %s".formatted(creatorKey, affiliations);
-  }
-
-  private static List<String> difference(Collection<String> values, Collection<String> others) {
-    return values.stream().filter(not(others::contains)).toList();
+  private static List<String> describeCreatorsWithChangedAffiliations(
+      Map<String, String> creators, Map<String, String> updatedCreators) {
+    return creators.entrySet().stream()
+        .filter(creator -> updatedCreators.containsKey(creator.getKey()))
+        .filter(creator -> !creator.getValue().equals(updatedCreators.get(creator.getKey())))
+        .map(creator ->
+            "%s: %s -> %s"
+                .formatted(
+                    creator.getKey(), creator.getValue(), updatedCreators.get(creator.getKey())))
+        .toList();
   }
 
   private static String getIdentifier(URI uri) {
