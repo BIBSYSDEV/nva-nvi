@@ -96,7 +96,6 @@ public class CandidateService {
     var resetReasons = findResetReasons(request, candidate);
     var shouldResetAllApprovals = !resetReasons.isEmpty();
     if (shouldResetAllApprovals) {
-      LOGGER.info("Resetting all approvals for candidate {}", candidate.identifier());
       var institutionsToReset = updatedCandidate.getInstitutionPoints();
       var approvalsToReset =
           candidate.createResetApprovalsForInstitutions(institutionsToReset).stream()
@@ -113,10 +112,6 @@ public class CandidateService {
           candidate.createResetApprovalsForInstitutions(institutionsToReset).stream()
               .map(Approval::toDao)
               .toList();
-      LOGGER.info(
-          "Resetting individual approvals for candidate {}: {}",
-          candidate.identifier(),
-          approvalsToReset);
       logApprovalChanges(candidate, updatedCandidate, resetReasons, institutionsToReset);
       candidateRepository.updateCandidateAggregate(
           updatedCandidate.toDao(), approvalsToReset, emptyList(), emptyList());
