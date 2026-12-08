@@ -17,6 +17,8 @@ import no.sikt.nva.nvi.common.client.model.Organization;
 import no.sikt.nva.nvi.common.service.model.ApprovalStatus;
 import no.sikt.nva.nvi.common.service.model.Candidate;
 import no.sikt.nva.nvi.test.SampleExpandedContributor;
+import nva.commons.core.paths.UriWrapper;
+import nva.commons.logutils.LogRecorder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -164,6 +166,38 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
         .contains(secondUnit.id())
         .doesNotContain(firstUnit.id());
     assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.REJECTED);
+  }
+
+  @Test
+  void shouldLogResetReasonAndPreviousStatusWhenApprovalsAreReset() {
+    evaluateAndApproveExistingInstitution(existingCreator);
+    var logRecorder = LogRecorder.forRoot(MovedOrganizationEvaluationTest.class);
+
+    evaluate(existingCreator, creatorAffiliatedWith(randomContributorId(), existingInstitution));
+
+    assertThat(logRecorder.asString())
+        .contains("resetReasons=[CREATORS]", "creatorShares=1->2")
+        .contains("reset=[%s: APPROVED".formatted(identifierOf(existingInstitution)));
+  }
+
+  @Test
+  void shouldLogKeptApprovalWhenOnlyNewInstitutionIsAdded() {
+    var creatorId = randomContributorId();
+    evaluateAndApproveExistingInstitution(
+        creatorAffiliatedWith(creatorId, existingInstitution, firstUnresolvedUnit));
+    var logRecorder = LogRecorder.forRoot(MovedOrganizationEvaluationTest.class);
+
+    evaluate(
+        creatorAffiliatedWith(
+            creatorId, existingInstitution, addedInstitution.hasPart().getFirst()));
+
+    assertThat(logRecorder.asString())
+        .contains("resetReasons=[]", "creatorShares=2->2")
+        .contains("kept=[%s: APPROVED".formatted(identifierOf(existingInstitution)));
+  }
+
+  private static String identifierOf(Organization organization) {
+    return UriWrapper.fromUri(organization.id()).getLastPathElement();
   }
 
   private static SampleExpandedContributor creatorAffiliatedWith(

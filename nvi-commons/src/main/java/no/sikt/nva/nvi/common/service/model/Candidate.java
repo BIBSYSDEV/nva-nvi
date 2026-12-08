@@ -397,12 +397,22 @@ public record Candidate(
         .toList();
   }
 
-  public static boolean shouldResetCandidate(
+  public static List<ApprovalResetReason> findResetReasons(
       UpsertNviCandidateRequest request, Candidate candidate) {
-    return publicationChannelIsUpdated(request, candidate)
-        || instanceTypeIsUpdated(request, candidate)
-        || creatorsAreUpdatedForExistingInstitutions(request, candidate)
-        || publicationYearIsUpdated(request, candidate);
+    return Stream.of(ApprovalResetReason.values())
+        .filter(reason -> isReasonToReset(reason, request, candidate))
+        .toList();
+  }
+
+  private static boolean isReasonToReset(
+      ApprovalResetReason reason, UpsertNviCandidateRequest request, Candidate candidate) {
+    return switch (reason) {
+      case NOT_APPLICABLE -> !candidate.isApplicable();
+      case PUBLICATION_CHANNEL -> publicationChannelIsUpdated(request, candidate);
+      case INSTANCE_TYPE -> instanceTypeIsUpdated(request, candidate);
+      case CREATORS -> creatorsAreUpdatedForExistingInstitutions(request, candidate);
+      case PUBLICATION_YEAR -> publicationYearIsUpdated(request, candidate);
+    };
   }
 
   private static boolean creatorsAreUpdatedForExistingInstitutions(
