@@ -7,7 +7,7 @@ import static no.sikt.nva.nvi.common.service.ApprovalChangeLogger.logApprovalCha
 import static no.sikt.nva.nvi.common.service.NviPeriodService.findByPublishingYear;
 import static no.sikt.nva.nvi.common.service.model.Candidate.findResetReasons;
 import static no.sikt.nva.nvi.common.service.model.Candidate.getApprovalsToDelete;
-import static no.sikt.nva.nvi.common.service.model.Candidate.getUpdatedInstitutionPoints;
+import static no.sikt.nva.nvi.common.service.model.Candidate.getInstitutionsToReset;
 
 import java.net.URI;
 import java.time.Instant;
@@ -100,7 +100,7 @@ public class CandidateService {
     var institutionsToReset =
         shouldResetAllApprovals
             ? updatedCandidate.getInstitutionPoints()
-            : getUpdatedInstitutionPoints(request, candidate, updatedCandidate);
+            : getInstitutionsToReset(request, candidate, updatedCandidate);
     var approvalsToReset =
         candidate.createResetApprovalsForInstitutions(institutionsToReset).stream()
             .map(Approval::toDao)

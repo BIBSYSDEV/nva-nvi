@@ -377,14 +377,15 @@ public record Candidate(
     return List.copyOf(publicationDetails.getNviCreatorAffiliations());
   }
 
-  public static List<InstitutionPoints> getUpdatedInstitutionPoints(
+  public static List<InstitutionPoints> getInstitutionsToReset(
       UpsertNviCandidateRequest request, Candidate currentCandidate, Candidate updatedCandidate) {
-    var creatorsAreUpdated = creatorsOrInstitutionsAreUpdated(request, currentCandidate);
+    var creatorsOrInstitutionsAreUpdated =
+        creatorsOrInstitutionsAreUpdated(request, currentCandidate);
     return updatedCandidate.getInstitutionPoints().stream()
         .filter(institutionPoints ->
             !hasSameInstitutionPoints(currentCandidate, institutionPoints)
                 || hasUpdatedCreators(
-                    creatorsAreUpdated, request, currentCandidate, institutionPoints))
+                    creatorsOrInstitutionsAreUpdated, request, currentCandidate, institutionPoints))
         .toList();
   }
 
@@ -439,11 +440,11 @@ public record Candidate(
   }
 
   private static boolean hasUpdatedCreators(
-      boolean creatorsAreUpdated,
+      boolean creatorsOrInstitutionsAreUpdated,
       UpsertNviCandidateRequest request,
       Candidate candidate,
       InstitutionPoints institutionPoints) {
-    return creatorsAreUpdated
+    return creatorsOrInstitutionsAreUpdated
         && !hasSameCreatorsForInstitution(request, candidate, institutionPoints.institutionId());
   }
 

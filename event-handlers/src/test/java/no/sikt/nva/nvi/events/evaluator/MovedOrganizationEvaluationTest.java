@@ -209,6 +209,20 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
   }
 
   @Test
+  void shouldOnlyResetInstitutionWhereCreatorIsReplacedWithoutChangedPoints() {
+    var candidate =
+        evaluateAndApproveBothInstitutions(
+            existingCreator, creatorAffiliatedWith(randomContributorId(), addedInstitution));
+
+    var updatedCandidate =
+        evaluate(existingCreator, creatorAffiliatedWith(randomContributorId(), addedInstitution));
+
+    assertThat(updatedCandidate.getPointValueForInstitution(addedInstitution.id()))
+        .isEqualTo(candidate.getPointValueForInstitution(addedInstitution.id()));
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.APPROVED);
+  }
+
+  @Test
   void shouldKeepApprovalAndDeleteApprovalOfInstitutionWithoutCreators() {
     var movedCreatorId = randomContributorId();
     evaluateAndApproveBothInstitutions(
