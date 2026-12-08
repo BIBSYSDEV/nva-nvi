@@ -416,10 +416,9 @@ public record Candidate(
       UpsertNviCandidateRequest request, Candidate candidate) {
     var requestInstitutionIds = getInstitutionIds(request.pointCalculation().institutionPoints());
     return getInstitutionIds(candidate.getInstitutionPoints()).stream()
-        .allMatch(
-            institutionId ->
-                requestInstitutionIds.contains(institutionId)
-                    && hasSameCreatorsForInstitution(request, candidate, institutionId));
+        .allMatch(institutionId ->
+            requestInstitutionIds.contains(institutionId)
+                && hasSameCreatorsForInstitution(request, candidate, institutionId));
   }
 
   private static Set<URI> getInstitutionIds(Collection<InstitutionPoints> institutionPoints) {
@@ -480,9 +479,8 @@ public record Candidate(
       Candidate candidate, InstitutionPoints institutionPoints) {
     return Optional.ofNullable(
             candidate.getPointValueForInstitution(institutionPoints.institutionId()))
-        .map(
-            currentPoints ->
-                isEqualWithSameScale(currentPoints, institutionPoints.institutionPoints()))
+        .map(currentPoints ->
+            isEqualWithSameScale(currentPoints, institutionPoints.institutionPoints()))
         .orElse(false);
   }
 
