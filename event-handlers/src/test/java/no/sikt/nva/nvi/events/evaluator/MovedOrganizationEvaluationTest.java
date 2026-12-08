@@ -112,20 +112,46 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
     assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.PENDING);
   }
 
+  @Test
+  void shouldKeepRejectionWhenExistingInstitutionHasUnverifiedCreator() {
+    var unverifiedCreator = unverifiedCreatorAffiliatedWith(existingInstitution);
+    var creatorId = randomContributorId();
+    var candidate =
+        evaluate(unverifiedCreator, creatorAffiliatedWith(creatorId, firstUnresolvedUnit));
+    scenario.updateApprovalStatus(
+        candidate.identifier(), ApprovalStatus.REJECTED, existingInstitution.id());
+
+    var updatedCandidate =
+        evaluate(
+            unverifiedCreator,
+            creatorAffiliatedWith(creatorId, addedInstitution.hasPart().getFirst()));
+
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.REJECTED);
+  }
+
   private static SampleExpandedContributor creatorAffiliatedWith(
       URI creatorId, Organization... affiliations) {
+    return creatorBuilder(affiliations)
+        .withId(creatorId)
+        .withVerificationStatus("Verified")
+        .build();
+  }
+
+  private static SampleExpandedContributor unverifiedCreatorAffiliatedWith(
+      Organization... affiliations) {
+    return creatorBuilder(affiliations).withVerificationStatus("NotVerified").build();
+  }
+
+  private static SampleExpandedContributor.Builder creatorBuilder(Organization... affiliations) {
     var expandedAffiliations =
         Stream.of(affiliations)
             .map(SampleExpandedPublicationFactory::mapOrganizationToAffiliation)
             .toList();
     return SampleExpandedContributor.builder()
-        .withId(creatorId)
         .withNames(List.of(randomString()))
         .withRole("Creator")
         .withOrcId(randomUri())
-        .withVerificationStatus("Verified")
-        .withAffiliations(expandedAffiliations)
-        .build();
+        .withAffiliations(expandedAffiliations);
   }
 
   private Candidate evaluateAndApproveExistingInstitution(SampleExpandedContributor... creators) {

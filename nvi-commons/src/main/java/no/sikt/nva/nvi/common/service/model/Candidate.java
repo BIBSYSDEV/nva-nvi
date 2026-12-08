@@ -409,10 +409,10 @@ public record Candidate(
     var isUpdated =
         creatorsAreUpdated(request, candidate)
             || hasChangeInTopLevelOrganizations(request, candidate);
-    return isUpdated && !onlyAddsInstitutions(request, candidate);
+    return isUpdated && !existingInstitutionsHaveSameCreators(request, candidate);
   }
 
-  private static boolean onlyAddsInstitutions(
+  private static boolean existingInstitutionsHaveSameCreators(
       UpsertNviCandidateRequest request, Candidate candidate) {
     var requestInstitutionIds = getInstitutionIds(request.pointCalculation().institutionPoints());
     return getInstitutionIds(candidate.getInstitutionPoints()).stream()
