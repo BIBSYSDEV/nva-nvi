@@ -173,9 +173,16 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
     evaluateAndApproveExistingInstitution(existingCreator);
     var logRecorder = LogRecorder.forRoot(MovedOrganizationEvaluationTest.class);
 
-    evaluate(existingCreator, creatorAffiliatedWith(randomContributorId(), existingInstitution));
+    var addedCreatorId = randomContributorId();
+    evaluate(existingCreator, creatorAffiliatedWith(addedCreatorId, existingInstitution));
 
+    var expectedCreatorChange =
+        "creatorsAdded=[%s (%s)], creatorsRemoved=[], creatorsChanged=[]"
+            .formatted(
+                UriWrapper.fromUri(addedCreatorId).getLastPathElement(),
+                identifierOf(existingInstitution));
     assertThat(logRecorder.asString())
+        .contains(expectedCreatorChange)
         .contains("resetReasons=[CREATORS]", "creatorShares=1->2")
         .contains("reset=[%s: APPROVED".formatted(identifierOf(existingInstitution)));
   }
@@ -193,6 +200,8 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
 
     assertThat(logRecorder.asString())
         .contains("resetReasons=[]", "creatorShares=2->2")
+        .contains(
+            "creatorsChanged=[%s: ".formatted(UriWrapper.fromUri(creatorId).getLastPathElement()))
         .contains("kept=[%s: APPROVED".formatted(identifierOf(existingInstitution)));
   }
 
