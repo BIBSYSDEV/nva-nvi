@@ -5,6 +5,7 @@ public enum ApprovalResetReason {
   PUBLICATION_CHANNEL(true),
   INSTANCE_TYPE(true),
   CREATORS(false),
+  POINTS(false),
   PUBLICATION_YEAR(true);
 
   private final boolean resetsAllApprovals;

@@ -223,6 +223,31 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
   }
 
   @Test
+  void shouldOnlyResetInstitutionWhereVerifiedCreatorIsReplacedByUnverifiedCreator() {
+    evaluateAndApproveBothInstitutions(
+        existingCreator, creatorAffiliatedWith(randomContributorId(), addedInstitution));
+
+    var updatedCandidate =
+        evaluate(existingCreator, unverifiedCreatorAffiliatedWith(addedInstitution));
+
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.APPROVED);
+  }
+
+  @Test
+  void shouldOnlyResetInstitutionWhereUnverifiedCreatorBecomesVerified() {
+    var candidate =
+        evaluateAndApproveExistingInstitution(
+            existingCreator, unverifiedCreatorAffiliatedWith(addedInstitution));
+    scenario.updateApprovalStatus(
+        candidate.identifier(), ApprovalStatus.REJECTED, addedInstitution.id());
+
+    var updatedCandidate =
+        evaluate(existingCreator, creatorAffiliatedWith(randomContributorId(), addedInstitution));
+
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.APPROVED);
+  }
+
+  @Test
   void shouldKeepApprovalAndDeleteApprovalOfInstitutionWithoutCreators() {
     var movedCreatorId = randomContributorId();
     evaluateAndApproveBothInstitutions(
@@ -267,7 +292,7 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
             creatorId, existingInstitution, addedInstitution.hasPart().getFirst()));
 
     assertThat(logRecorder.asString())
-        .contains("resetReasons=[CREATORS]", "creatorShares=2->2")
+        .contains("resetReasons=[CREATORS, POINTS]", "creatorShares=2->2")
         .contains(
             "creatorsChanged=[%s: ".formatted(UriWrapper.fromUri(creatorId).getLastPathElement()))
         .contains("kept=[%s: APPROVED".formatted(identifierOf(existingInstitution)));

@@ -27,7 +27,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -415,33 +414,25 @@ public record Candidate(
       case PUBLICATION_CHANNEL -> publicationChannelIsUpdated(request, candidate);
       case INSTANCE_TYPE -> instanceTypeIsUpdated(request, candidate);
       case CREATORS -> !getInstitutionsWithUpdatedCreators(request, candidate).isEmpty();
+      case POINTS -> pointsAreUpdatedForAnyInstitution(request, candidate);
       case PUBLICATION_YEAR -> publicationYearIsUpdated(request, candidate);
     };
   }
 
   private static Set<URI> getInstitutionsWithUpdatedCreators(
       UpsertNviCandidateRequest request, Candidate candidate) {
-    var creatorsOrInstitutionsAreUpdated = creatorsOrInstitutionsAreUpdated(request, candidate);
     return Stream.concat(
             candidate.getInstitutionPoints().stream(),
             request.pointCalculation().institutionPoints().stream())
         .map(InstitutionPoints::institutionId)
-        .filter(institutionId ->
-            creatorsOrInstitutionsAreUpdated
-                && !hasSameCreatorsForInstitution(request, candidate, institutionId))
+        .filter(institutionId -> !hasSameCreatorsForInstitution(request, candidate, institutionId))
         .collect(Collectors.toSet());
   }
 
-  private static boolean creatorsOrInstitutionsAreUpdated(
+  private static boolean pointsAreUpdatedForAnyInstitution(
       UpsertNviCandidateRequest request, Candidate candidate) {
-    return creatorsAreUpdated(request, candidate)
-        || hasChangeInTopLevelOrganizations(request, candidate);
-  }
-
-  private static Set<URI> getInstitutionIds(Collection<InstitutionPoints> institutionPoints) {
-    return institutionPoints.stream()
-        .map(InstitutionPoints::institutionId)
-        .collect(Collectors.toSet());
+    return request.pointCalculation().institutionPoints().stream()
+        .anyMatch(institutionPoints -> !hasSameInstitutionPoints(candidate, institutionPoints));
   }
 
   private static boolean hasSameCreatorsForInstitution(
@@ -485,14 +476,6 @@ public record Candidate(
     return not(publicationYearOfCandidate::equals).test(publicationYearFromRequest);
   }
 
-  private static boolean hasChangeInTopLevelOrganizations(
-      UpsertNviCandidateRequest request, Candidate candidate) {
-    var oldTopLevelOrganizations = getInstitutionIds(candidate.getInstitutionPoints());
-    var newTopLevelOrganizations =
-        getInstitutionIds(request.pointCalculation().institutionPoints());
-    return !oldTopLevelOrganizations.equals(newTopLevelOrganizations);
-  }
-
   private static Boolean hasSameInstitutionPoints(
       Candidate candidate, InstitutionPoints institutionPoints) {
     return Optional.ofNullable(
@@ -505,43 +488,6 @@ public record Candidate(
   private static boolean isEqualWithSameScale(BigDecimal currentPoints, BigDecimal newPoints) {
     return Objects.equals(
         adjustScaleAndRoundingMode(currentPoints), adjustScaleAndRoundingMode(newPoints));
-  }
-
-  /*
-   * Checks whether the set of creators is the same in the request and the candidate.
-   * This allows for unverified creators to be converted to verified creators by assuming that
-   * a removed creator is replaced by a new creator with the same affiliations.
-   */
-  private static boolean creatorsAreUpdated(
-      UpsertNviCandidateRequest request, Candidate candidate) {
-    var oldCreatorCount = candidate.publicationDetails().nviCreators().size();
-    var newCreatorCount = request.nviCreators().size();
-    var hasSameCount = oldCreatorCount == newCreatorCount;
-    var hasSameCreators = hasSameCreators(request, candidate);
-    return !(hasSameCount && hasSameCreators);
-  }
-
-  private static boolean hasSameCreators(UpsertNviCandidateRequest request, Candidate candidate) {
-    var affiliationsOfRemovedUnverifiedCreators =
-        candidate.publicationDetails().unverifiedCreators().stream()
-            .filter(not(creator -> request.unverifiedCreators().contains(creator)))
-            .map(NviCreator::nviAffiliations)
-            .map(HashSet::new)
-            .toList();
-
-    var currentCreatorIds = candidate.getVerifiedNviCreatorIds();
-    var affiliationsOfNewVerifiedCreators =
-        request.verifiedCreators().stream()
-            .filter(not(creator -> currentCreatorIds.contains(creator.id())))
-            .map(NviCreator::nviAffiliations)
-            .map(HashSet::new)
-            .toList();
-
-    var removedInNew =
-        affiliationsOfNewVerifiedCreators.containsAll(affiliationsOfRemovedUnverifiedCreators);
-    var newInRemoved =
-        affiliationsOfRemovedUnverifiedCreators.containsAll(affiliationsOfNewVerifiedCreators);
-    return removedInNew && newInRemoved;
   }
 
   private static boolean instanceTypeIsUpdated(
@@ -577,10 +523,6 @@ public record Candidate(
       resetApprovals.add(newApproval);
     }
     return resetApprovals;
-  }
-
-  private Set<URI> getVerifiedNviCreatorIds() {
-    return publicationDetails.getVerifiedNviCreatorIds();
   }
 
   public Builder copy() {
