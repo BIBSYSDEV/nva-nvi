@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import no.sikt.nva.nvi.common.db.ApprovalStatusDao;
 import no.sikt.nva.nvi.common.service.model.Approval;
 import no.sikt.nva.nvi.common.service.model.ApprovalResetReason;
 import no.sikt.nva.nvi.common.service.model.Candidate;
@@ -25,7 +26,8 @@ final class ApprovalChangeLogger {
       Candidate candidate,
       Candidate updatedCandidate,
       Collection<ApprovalResetReason> resetReasons,
-      Collection<InstitutionPoints> institutionsToReset) {
+      Collection<InstitutionPoints> institutionsToReset,
+      Collection<ApprovalStatusDao> approvalsToDelete) {
     var resetInstitutionIds =
         institutionsToReset.stream().map(InstitutionPoints::institutionId).toList();
     var keptInstitutionIds =
@@ -34,8 +36,8 @@ final class ApprovalChangeLogger {
             .filter(not(resetInstitutionIds::contains))
             .toList();
     var removedInstitutionIds =
-        candidate.approvals().keySet().stream()
-            .filter(not(id -> updatedCandidate.getInstitutionPoints(id).isPresent()))
+        approvalsToDelete.stream()
+            .map(approval -> approval.approvalStatus().institutionId())
             .toList();
     LOGGER.info(
         "Approval changes for candidate {}: resetReasons={}, creatorShares={}->{}, reset={},"
