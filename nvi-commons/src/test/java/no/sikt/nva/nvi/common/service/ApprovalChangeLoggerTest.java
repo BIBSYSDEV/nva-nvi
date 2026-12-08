@@ -7,51 +7,45 @@ import static no.sikt.nva.nvi.common.model.NviCreatorFixtures.verifiedNviCreator
 import static no.sikt.nva.nvi.common.model.OrganizationFixtures.randomTopLevelOrganization;
 import static no.sikt.nva.nvi.common.model.PublicationDateFixtures.randomPublicationDateDtoInYear;
 import static no.sikt.nva.nvi.test.TestUtils.CURRENT_YEAR;
+import static no.unit.nva.testutils.RandomDataGenerator.randomUri;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import no.sikt.nva.nvi.common.client.model.Organization;
 import no.sikt.nva.nvi.common.dto.PublicationChannelDto;
 import no.sikt.nva.nvi.common.model.ChannelType;
-import no.sikt.nva.nvi.common.model.NviCreator;
 import no.sikt.nva.nvi.common.model.ScientificValue;
 import nva.commons.logutils.LogRecorder;
 import org.junit.jupiter.api.Test;
 
 class ApprovalChangeLoggerTest extends CandidateTestSetup {
 
-  private static final URI CHANNEL_ID =
-      URI.create("https://example.org/publication-channels-v2/journal/123/2018");
-  private static final URI UPDATED_CHANNEL_ID =
-      URI.create("https://example.org/publication-channels-v2/journal/456/2018");
-
   @Test
   void shouldLogChangedChannelAndYearWhenApprovalsAreReset() {
     var organization = randomTopLevelOrganization();
-    Map<Organization, Collection<NviCreator>> creators =
-        Map.of(organization, List.of(verifiedNviCreatorFrom(organization)));
+    var channelId = randomUri();
+    var updatedChannelId = randomUri();
     var nextYear = CURRENT_YEAR + 1;
     setupOpenPeriod(scenario, nextYear);
     var requestBuilder =
-        randomApplicableCandidateRequestBuilder(creators)
+        randomApplicableCandidateRequestBuilder(
+                Map.of(organization, List.of(verifiedNviCreatorFrom(organization))))
             .withPublicationDate(randomPublicationDateDtoInYear(CURRENT_YEAR))
-            .withPublicationChannel(journalWithId(CHANNEL_ID));
+            .withPublicationChannel(journalWithId(channelId));
     scenario.upsertCandidate(requestBuilder.build());
     var logRecorder = LogRecorder.forClass(ApprovalChangeLogger.class);
 
     var updatedRequest =
         requestBuilder
             .withPublicationDate(randomPublicationDateDtoInYear(nextYear))
-            .withPublicationChannel(journalWithId(UPDATED_CHANNEL_ID))
+            .withPublicationChannel(journalWithId(updatedChannelId))
             .build();
     scenario.upsertCandidate(updatedRequest);
 
     var expectedChannelChange =
         "channel: %s -> %s"
-            .formatted(describeJournal(CHANNEL_ID), describeJournal(UPDATED_CHANNEL_ID));
+            .formatted(describeJournal(channelId), describeJournal(updatedChannelId));
     assertThat(logRecorder.asString())
         .contains("resetReasons=[PUBLICATION_CHANNEL, PUBLICATION_YEAR]")
         .contains(expectedChannelChange)
