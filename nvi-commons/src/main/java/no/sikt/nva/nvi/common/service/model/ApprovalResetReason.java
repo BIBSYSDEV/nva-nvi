@@ -1,7 +1,7 @@
 package no.sikt.nva.nvi.common.service.model;
 
 public enum ApprovalResetReason {
-  NOT_APPLICABLE,
+  PREVIOUSLY_NOT_APPLICABLE,
   PUBLICATION_CHANNEL,
   INSTANCE_TYPE,
   CREATORS,
