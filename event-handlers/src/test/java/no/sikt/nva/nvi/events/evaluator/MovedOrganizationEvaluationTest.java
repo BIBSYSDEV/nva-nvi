@@ -147,6 +147,25 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
     assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.PENDING);
   }
 
+  @Test
+  void shouldKeepRejectionWhenUnverifiedCreatorChangesUnitWithinSameInstitution() {
+    var name = randomString();
+    var firstUnit = existingInstitution.hasPart().get(0);
+    var secondUnit = existingInstitution.hasPart().get(1);
+    var creatorAtAddedInstitution = creatorAffiliatedWith(randomContributorId(), addedInstitution);
+    var candidate = evaluate(unverifiedCreatorWithName(name, firstUnit), creatorAtAddedInstitution);
+    scenario.updateApprovalStatus(
+        candidate.identifier(), ApprovalStatus.REJECTED, existingInstitution.id());
+
+    var updatedCandidate =
+        evaluate(unverifiedCreatorWithName(name, secondUnit), creatorAtAddedInstitution);
+
+    assertThat(updatedCandidate.getNviCreatorAffiliations())
+        .contains(secondUnit.id())
+        .doesNotContain(firstUnit.id());
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.REJECTED);
+  }
+
   private static SampleExpandedContributor creatorAffiliatedWith(
       URI creatorId, Organization... affiliations) {
     return creatorBuilder(affiliations)
