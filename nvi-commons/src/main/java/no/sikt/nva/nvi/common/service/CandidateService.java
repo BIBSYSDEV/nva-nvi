@@ -26,6 +26,7 @@ import no.sikt.nva.nvi.common.model.ListingResult;
 import no.sikt.nva.nvi.common.service.exception.CandidateNotFoundException;
 import no.sikt.nva.nvi.common.service.exception.PeriodNotFoundException;
 import no.sikt.nva.nvi.common.service.model.Approval;
+import no.sikt.nva.nvi.common.service.model.ApprovalResetReason;
 import no.sikt.nva.nvi.common.service.model.Candidate;
 import no.sikt.nva.nvi.common.service.model.CandidateAndPeriods;
 import no.sikt.nva.nvi.common.service.model.Note;
@@ -94,10 +95,12 @@ public class CandidateService {
       UpsertNviCandidateRequest request, Candidate candidate, NviPeriod targetPeriod) {
     var updatedCandidate = candidate.apply(request, targetPeriod);
     var resetReasons = findResetReasons(request, candidate);
+    var shouldResetAllApprovals =
+        resetReasons.stream().anyMatch(ApprovalResetReason::resetsAllApprovals);
     var institutionsToReset =
-        resetReasons.isEmpty()
-            ? getUpdatedInstitutionPoints(request, candidate, updatedCandidate)
-            : updatedCandidate.getInstitutionPoints();
+        shouldResetAllApprovals
+            ? updatedCandidate.getInstitutionPoints()
+            : getUpdatedInstitutionPoints(request, candidate, updatedCandidate);
     var approvalsToReset =
         candidate.createResetApprovalsForInstitutions(institutionsToReset).stream()
             .map(Approval::toDao)

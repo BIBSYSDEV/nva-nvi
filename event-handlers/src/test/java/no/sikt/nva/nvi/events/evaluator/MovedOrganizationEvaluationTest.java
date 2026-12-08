@@ -237,7 +237,7 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
                 identifierOf(existingInstitution));
     assertThat(logRecorder.asString())
         .contains(expectedCreatorChange)
-        .contains("resetReasons=[]", "creatorShares=1->2")
+        .contains("resetReasons=[CREATORS]", "creatorShares=1->2")
         .contains("reset=[%s: APPROVED".formatted(identifierOf(existingInstitution)));
   }
 
@@ -253,7 +253,7 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
             creatorId, existingInstitution, addedInstitution.hasPart().getFirst()));
 
     assertThat(logRecorder.asString())
-        .contains("resetReasons=[]", "creatorShares=2->2")
+        .contains("resetReasons=[CREATORS]", "creatorShares=2->2")
         .contains(
             "creatorsChanged=[%s: ".formatted(UriWrapper.fromUri(creatorId).getLastPathElement()))
         .contains("kept=[%s: APPROVED".formatted(identifierOf(existingInstitution)));

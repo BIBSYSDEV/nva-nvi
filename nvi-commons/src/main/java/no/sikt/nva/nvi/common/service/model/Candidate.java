@@ -414,8 +414,22 @@ public record Candidate(
       case PREVIOUSLY_NOT_APPLICABLE -> !candidate.isApplicable();
       case PUBLICATION_CHANNEL -> publicationChannelIsUpdated(request, candidate);
       case INSTANCE_TYPE -> instanceTypeIsUpdated(request, candidate);
+      case CREATORS -> creatorsAreUpdatedForAnyInstitution(request, candidate);
       case PUBLICATION_YEAR -> publicationYearIsUpdated(request, candidate);
     };
+  }
+
+  private static boolean creatorsAreUpdatedForAnyInstitution(
+      UpsertNviCandidateRequest request, Candidate candidate) {
+    var institutionPoints =
+        Stream.concat(
+            candidate.getInstitutionPoints().stream(),
+            request.pointCalculation().institutionPoints().stream());
+    return creatorsOrInstitutionsAreUpdated(request, candidate)
+        && institutionPoints
+            .map(InstitutionPoints::institutionId)
+            .anyMatch(
+                institutionId -> !hasSameCreatorsForInstitution(request, candidate, institutionId));
   }
 
   private static boolean creatorsOrInstitutionsAreUpdated(
