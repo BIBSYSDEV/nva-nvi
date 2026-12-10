@@ -148,10 +148,6 @@ public record PublicationDetails(
         .collect(Collectors.toSet());
   }
 
-  public Set<URI> getVerifiedNviCreatorIds() {
-    return verifiedCreators().stream().map(NviCreator::id).collect(Collectors.toSet());
-  }
-
   public List<NviCreator> verifiedCreators() {
     return nviCreators.stream().filter(NviCreator::isVerified).toList();
   }

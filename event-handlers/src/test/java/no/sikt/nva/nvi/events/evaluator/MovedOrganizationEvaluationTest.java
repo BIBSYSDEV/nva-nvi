@@ -169,7 +169,100 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
   }
 
   @Test
-  void shouldLogResetReasonAndPreviousStatusWhenApprovalsAreReset() {
+  void shouldOnlyResetInstitutionThatGetsCreatorResolvedFromMovedUnit() {
+    var creatorAtAddedInstitution = creatorAffiliatedWith(randomContributorId(), addedInstitution);
+    var movedCreatorId = randomContributorId();
+    var candidate =
+        evaluateAndApproveBothInstitutions(
+            existingCreator,
+            creatorAtAddedInstitution,
+            creatorAffiliatedWith(movedCreatorId, firstUnresolvedUnit));
+
+    var updatedCandidate =
+        evaluate(
+            existingCreator,
+            creatorAtAddedInstitution,
+            creatorAffiliatedWith(movedCreatorId, addedInstitution.hasPart().getFirst()));
+
+    assertThatPointsForExistingInstitutionAreUnchanged(candidate, updatedCandidate);
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.APPROVED);
+  }
+
+  @Test
+  void shouldOnlyResetInstitutionThatLosesCreator() {
+    var creatorAtAddedInstitution = creatorAffiliatedWith(randomContributorId(), addedInstitution);
+    var movedCreatorId = randomContributorId();
+    var candidate =
+        evaluateAndApproveBothInstitutions(
+            existingCreator,
+            creatorAtAddedInstitution,
+            creatorAffiliatedWith(movedCreatorId, addedInstitution));
+
+    var updatedCandidate =
+        evaluate(
+            existingCreator,
+            creatorAtAddedInstitution,
+            creatorAffiliatedWith(movedCreatorId, firstUnresolvedUnit));
+
+    assertThatPointsForExistingInstitutionAreUnchanged(candidate, updatedCandidate);
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.APPROVED);
+  }
+
+  @Test
+  void shouldOnlyResetInstitutionWhereCreatorIsReplacedWithoutChangedPoints() {
+    var candidate =
+        evaluateAndApproveBothInstitutions(
+            existingCreator, creatorAffiliatedWith(randomContributorId(), addedInstitution));
+
+    var updatedCandidate =
+        evaluate(existingCreator, creatorAffiliatedWith(randomContributorId(), addedInstitution));
+
+    assertThat(updatedCandidate.getPointValueForInstitution(addedInstitution.id()))
+        .isEqualTo(candidate.getPointValueForInstitution(addedInstitution.id()));
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.APPROVED);
+  }
+
+  @Test
+  void shouldOnlyResetInstitutionWhereVerifiedCreatorIsReplacedByUnverifiedCreator() {
+    evaluateAndApproveBothInstitutions(
+        existingCreator, creatorAffiliatedWith(randomContributorId(), addedInstitution));
+
+    var updatedCandidate =
+        evaluate(existingCreator, unverifiedCreatorAffiliatedWith(addedInstitution));
+
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.APPROVED);
+  }
+
+  @Test
+  void shouldOnlyResetInstitutionWhereUnverifiedCreatorBecomesVerified() {
+    var candidate =
+        evaluateAndApproveExistingInstitution(
+            existingCreator, unverifiedCreatorAffiliatedWith(addedInstitution));
+    scenario.updateApprovalStatus(
+        candidate.identifier(), ApprovalStatus.REJECTED, addedInstitution.id());
+
+    var updatedCandidate =
+        evaluate(existingCreator, creatorAffiliatedWith(randomContributorId(), addedInstitution));
+
+    assertThatApprovalsHaveStatus(updatedCandidate, ApprovalStatus.APPROVED);
+  }
+
+  @Test
+  void shouldKeepApprovalAndDeleteApprovalOfInstitutionWithoutCreators() {
+    var movedCreatorId = randomContributorId();
+    evaluateAndApproveBothInstitutions(
+        existingCreator, creatorAffiliatedWith(movedCreatorId, addedInstitution));
+
+    var updatedCandidate =
+        evaluate(existingCreator, creatorAffiliatedWith(movedCreatorId, firstUnresolvedUnit));
+
+    assertThat(updatedCandidate.approvals()).containsOnlyKeys(existingInstitution.id());
+    assertThat(updatedCandidate.getApprovalStatus(existingInstitution.id()))
+        .isEqualTo(ApprovalStatus.APPROVED);
+  }
+
+  @Test
+  void shouldLogAddedCreatorAndPreviousStatusWhenApprovalIsReset() {
     evaluateAndApproveExistingInstitution(existingCreator);
     var logRecorder = LogRecorder.forRoot(MovedOrganizationEvaluationTest.class);
 
@@ -199,7 +292,7 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
             creatorId, existingInstitution, addedInstitution.hasPart().getFirst()));
 
     assertThat(logRecorder.asString())
-        .contains("resetReasons=[]", "creatorShares=2->2")
+        .contains("resetReasons=[CREATORS, POINTS]", "creatorShares=2->2")
         .contains(
             "creatorsChanged=[%s: ".formatted(UriWrapper.fromUri(creatorId).getLastPathElement()))
         .contains("kept=[%s: APPROVED".formatted(identifierOf(existingInstitution)));
@@ -257,6 +350,12 @@ class MovedOrganizationEvaluationTest extends EvaluationTest {
     var candidate = evaluate(creators);
     return scenario.updateApprovalStatus(
         candidate.identifier(), ApprovalStatus.APPROVED, existingInstitution.id());
+  }
+
+  private Candidate evaluateAndApproveBothInstitutions(SampleExpandedContributor... creators) {
+    var candidate = evaluateAndApproveExistingInstitution(creators);
+    return scenario.updateApprovalStatus(
+        candidate.identifier(), ApprovalStatus.APPROVED, addedInstitution.id());
   }
 
   private Candidate evaluate(SampleExpandedContributor... creators) {
