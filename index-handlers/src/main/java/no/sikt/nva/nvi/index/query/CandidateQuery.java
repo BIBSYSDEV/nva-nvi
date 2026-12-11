@@ -15,6 +15,7 @@ import static no.sikt.nva.nvi.index.utils.QueryFunctions.assignmentsQuery;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.containsNonFinalizedStatusQuery;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.disputeQuery;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.fieldValueQuery;
+import static no.sikt.nva.nvi.index.utils.QueryFunctions.matchAnyOf;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.matchAtLeastOne;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.multipleApprovalsQuery;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.mustMatch;
@@ -51,7 +52,6 @@ import org.opensearch.client.opensearch._types.query_dsl.MatchPhraseQuery;
 import org.opensearch.client.opensearch._types.query_dsl.MultiMatchQuery;
 import org.opensearch.client.opensearch._types.query_dsl.Operator;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
-import org.opensearch.client.opensearch._types.query_dsl.QueryBuilders;
 import org.opensearch.client.opensearch._types.query_dsl.TextQueryType;
 
 public record CandidateQuery(
@@ -74,34 +74,22 @@ public record CandidateQuery(
   private static Query contributorQueryIncludingSubUnits(List<String> organizations) {
     return nestedQuery(
         jsonPathOf(PUBLICATION_DETAILS, NVI_CONTRIBUTORS),
-        QueryBuilders.bool()
-            .must(
-                matchAtLeastOne(
-                    termsQuery(
-                        organizations,
-                        jsonPathOf(
-                            PUBLICATION_DETAILS, NVI_CONTRIBUTORS, AFFILIATIONS, IDENTIFIER)),
-                    termsQuery(
-                        organizations,
-                        jsonPathOf(
-                            PUBLICATION_DETAILS,
-                            NVI_CONTRIBUTORS,
-                            AFFILIATIONS,
-                            PART_OF_IDENTIFIERS))))
-            .build()
-            .toQuery());
+        matchAtLeastOne(
+            termsQuery(
+                organizations,
+                jsonPathOf(PUBLICATION_DETAILS, NVI_CONTRIBUTORS, AFFILIATIONS, IDENTIFIER)),
+            termsQuery(
+                organizations,
+                jsonPathOf(
+                    PUBLICATION_DETAILS, NVI_CONTRIBUTORS, AFFILIATIONS, PART_OF_IDENTIFIERS))));
   }
 
   private static Query contributorQueryExcludingSubUnits(List<String> organizations) {
     return nestedQuery(
         jsonPathOf(PUBLICATION_DETAILS, NVI_CONTRIBUTORS),
-        QueryBuilders.bool()
-            .must(
-                termsQuery(
-                    organizations,
-                    jsonPathOf(PUBLICATION_DETAILS, NVI_CONTRIBUTORS, AFFILIATIONS, IDENTIFIER)))
-            .build()
-            .toQuery());
+        termsQuery(
+            organizations,
+            jsonPathOf(PUBLICATION_DETAILS, NVI_CONTRIBUTORS, AFFILIATIONS, IDENTIFIER)));
   }
 
   private static Query yearQuery(String year) {
@@ -239,9 +227,7 @@ public record CandidateQuery(
   }
 
   private Optional<Query> createGlobalStatusQuery() {
-    return globalStatuses.stream()
-        .map(QueryFunctions::globalStatusQuery)
-        .reduce(QueryFunctions::matchAtLeastOne);
+    return matchAnyOf(globalStatuses.stream().map(QueryFunctions::globalStatusQuery).toList());
   }
 
   public static class Builder {

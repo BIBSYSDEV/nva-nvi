@@ -13,6 +13,7 @@ import static no.sikt.nva.nvi.index.utils.SearchConstants.NUMBER_OF_APPROVALS;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import no.sikt.nva.nvi.common.service.model.GlobalApprovalStatus;
 import no.sikt.nva.nvi.index.model.document.ApprovalStatus;
 import org.opensearch.client.json.JsonData;
@@ -76,6 +77,16 @@ public final class QueryFunctions {
     return new Query.Builder()
         .bool(new BoolQuery.Builder().should(Arrays.stream(queries).toList()).build())
         .build();
+  }
+
+  /**
+   * Matches at least one of several queries. Returns empty for no queries and the query itself for
+   * a single one, so that neither gets a bool wrapper.
+   */
+  public static Optional<Query> matchAnyOf(List<Query> queries) {
+    return queries.size() > 1
+        ? Optional.of(matchAtLeastOne(queries.toArray(Query[]::new)))
+        : queries.stream().findFirst();
   }
 
   public static Query mustMatch(Query... queries) {
