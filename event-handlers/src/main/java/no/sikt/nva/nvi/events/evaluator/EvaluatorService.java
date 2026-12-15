@@ -52,6 +52,8 @@ public class EvaluatorService {
       "Publication is already reported and cannot be updated.";
   private static final String CLOSED_PERIOD_CANDIDATE_MESSAGE =
       "Candidate is in a closed period and cannot be updated.";
+  private static final String STALE_PUBLICATION_MESSAGE =
+      "Publication is older than the version the candidate was evaluated from.";
   private final CandidateService candidateService;
   private final IdentityServiceClient identityServiceClient;
   private final PublicationLoaderService publicationLoader;
@@ -138,6 +140,11 @@ public class EvaluatorService {
       LOGGER.info(CLOSED_PERIOD_CANDIDATE_MESSAGE);
       return true;
     }
+
+    if (isOlderThanEvaluatedVersion(candidateAndPeriods, publication)) {
+      LOGGER.info(STALE_PUBLICATION_MESSAGE);
+      return true;
+    }
     return false;
   }
 
@@ -173,6 +180,16 @@ public class EvaluatorService {
   private static boolean isExistingCandidateInClosedPeriod(
       CandidateAndPeriods candidateAndPeriods) {
     return candidateAndPeriods.getCandidate().map(Candidate::isInClosedPeriod).orElse(false);
+  }
+
+  private static boolean isOlderThanEvaluatedVersion(
+      CandidateAndPeriods candidateAndPeriods, PublicationDto publication) {
+    return candidateAndPeriods
+        .getCandidate()
+        .map(candidate -> candidate.publicationDetails().modifiedDate())
+        .filter(evaluatedModifiedDate -> nonNull(publication.modifiedDate()))
+        .map(evaluatedModifiedDate -> evaluatedModifiedDate.isAfter(publication.modifiedDate()))
+        .orElse(false);
   }
 
   private boolean canEvaluateInPeriod(

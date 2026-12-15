@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import java.net.URI;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -108,6 +109,28 @@ class EvaluateNviCandidateWithSyntheticDataTest extends EvaluationTest {
         .usingRecursiveComparison()
         .ignoringCollectionOrder()
         .isEqualTo(expectedTopLevelOrganizations);
+  }
+
+  @Test
+  void shouldKeepCandidateAndApprovalsWhenOlderVersionIsEvaluatedAfterNewerVersion() {
+    factory.withContributor(verifiedCreatorFrom(nviOrganization));
+    var newerModifiedDate = Instant.now();
+    var olderModifiedDate = newerModifiedDate.minusSeconds(60);
+    var publishedVersion =
+        factory.getExpandedPublicationBuilder().withModifiedDate(newerModifiedDate.toString());
+    var olderDraftVersion =
+        factory
+            .getExpandedPublicationBuilder()
+            .withStatus("DRAFT")
+            .withModifiedDate(olderModifiedDate.toString());
+
+    handleEvaluation(publishedVersion.build().toJsonString());
+    handleEvaluation(olderDraftVersion.build().toJsonString());
+
+    assertThatPublicationIsValidCandidate(publicationId);
+    var candidate = candidateService.getCandidateByPublicationId(publicationId);
+    assertThat(candidate.approvals()).containsOnlyKeys(nviOrganization.id());
+    assertThat(candidate.publicationDetails().modifiedDate()).isEqualTo(newerModifiedDate);
   }
 
   @Test
