@@ -197,9 +197,7 @@ public class EvaluatorService {
 
   private static Optional<Instant> findEvaluatedModifiedDate(
       CandidateAndPeriods candidateAndPeriods) {
-    return candidateAndPeriods
-        .getCandidate()
-        .map(candidate -> candidate.publicationDetails().modifiedDate());
+    return candidateAndPeriods.getCandidate().map(Candidate::evaluatedPublicationModifiedDate);
   }
 
   private boolean canEvaluateInPeriod(
