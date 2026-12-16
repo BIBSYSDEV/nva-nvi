@@ -7,6 +7,7 @@ import static no.sikt.nva.nvi.events.evaluator.calculator.CreatorVerificationUti
 import static nva.commons.core.attempt.Try.attempt;
 
 import java.net.URI;
+import java.time.Instant;
 import java.time.Year;
 import java.util.Collection;
 import java.util.List;
@@ -53,7 +54,8 @@ public class EvaluatorService {
   private static final String CLOSED_PERIOD_CANDIDATE_MESSAGE =
       "Candidate is in a closed period and cannot be updated.";
   private static final String STALE_PUBLICATION_MESSAGE =
-      "Publication is older than the version the candidate was evaluated from.";
+      "Publication modified {} is older than the version the candidate was evaluated from,"
+          + " modified {}.";
   private final CandidateService candidateService;
   private final IdentityServiceClient identityServiceClient;
   private final PublicationLoaderService publicationLoader;
@@ -142,7 +144,10 @@ public class EvaluatorService {
     }
 
     if (isOlderThanEvaluatedVersion(candidateAndPeriods, publication)) {
-      LOGGER.info(STALE_PUBLICATION_MESSAGE);
+      LOGGER.info(
+          STALE_PUBLICATION_MESSAGE,
+          publication.modifiedDate(),
+          findEvaluatedModifiedDate(candidateAndPeriods).orElse(null));
       return true;
     }
     return false;
@@ -184,12 +189,17 @@ public class EvaluatorService {
 
   private static boolean isOlderThanEvaluatedVersion(
       CandidateAndPeriods candidateAndPeriods, PublicationDto publication) {
-    return candidateAndPeriods
-        .getCandidate()
-        .map(candidate -> candidate.publicationDetails().modifiedDate())
+    return findEvaluatedModifiedDate(candidateAndPeriods)
         .filter(evaluatedModifiedDate -> nonNull(publication.modifiedDate()))
         .map(evaluatedModifiedDate -> evaluatedModifiedDate.isAfter(publication.modifiedDate()))
         .orElse(false);
+  }
+
+  private static Optional<Instant> findEvaluatedModifiedDate(
+      CandidateAndPeriods candidateAndPeriods) {
+    return candidateAndPeriods
+        .getCandidate()
+        .map(candidate -> candidate.publicationDetails().modifiedDate());
   }
 
   private boolean canEvaluateInPeriod(
