@@ -69,8 +69,8 @@ class StaleEvaluationRequestTest extends CandidateTestSetup {
 
     var persistedCandidate = candidateService.getCandidateByIdentifier(candidate.identifier());
     assertThat(persistedCandidate.isApplicable()).isFalse();
-    assertThat(persistedCandidate.evaluatedPublicationModifiedDate())
-        .isEqualTo(candidate.evaluatedPublicationModifiedDate());
+    assertThat(persistedCandidate.publicationDetails().modifiedDate())
+        .isEqualTo(candidate.publicationDetails().modifiedDate());
   }
 
   @Test

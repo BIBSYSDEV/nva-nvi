@@ -199,7 +199,7 @@ public class CandidateService {
         STALE_REQUEST_MESSAGE,
         candidate.getPublicationId(),
         requestModifiedDate,
-        candidate.evaluatedPublicationModifiedDate());
+        candidate.publicationDetails().modifiedDate());
   }
 
   private CandidateAndPeriods findCandidateAndPeriodsByIdentifier(UUID candidateIdentifier) {

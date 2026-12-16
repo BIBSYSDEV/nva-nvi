@@ -177,9 +177,10 @@ public record Candidate(
   }
 
   public boolean isEvaluatedFromNewerVersionThan(Instant publicationModifiedDate) {
-    return nonNull(evaluatedPublicationModifiedDate)
+    var evaluatedModifiedDate = publicationDetails.modifiedDate();
+    return nonNull(evaluatedModifiedDate)
         && nonNull(publicationModifiedDate)
-        && evaluatedPublicationModifiedDate.isAfter(publicationModifiedDate);
+        && evaluatedModifiedDate.isAfter(publicationModifiedDate);
   }
 
   public boolean isReportable() {
