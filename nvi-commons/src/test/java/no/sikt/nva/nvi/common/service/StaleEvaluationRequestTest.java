@@ -11,13 +11,14 @@ import org.junit.jupiter.api.Test;
 
 class StaleEvaluationRequestTest extends CandidateTestSetup {
 
-  private static final int SECONDS_OLDER = 60;
+  private static final int SECONDS_BETWEEN_VERSIONS = 60;
 
   @Test
   void shouldKeepCandidateWhenUpsertRequestIsOlderThanEvaluatedVersion() {
     var request = randomUpsertRequestBuilder().build();
     var candidate = scenario.upsertCandidate(request);
-    var olderModifiedDate = request.publicationDetails().modifiedDate().minusSeconds(SECONDS_OLDER);
+    var olderModifiedDate =
+        request.publicationDetails().modifiedDate().minusSeconds(SECONDS_BETWEEN_VERSIONS);
     var olderDetails =
         new PublicationDetailsDtoBuilder(request.publicationDetails())
             .withModifiedDate(olderModifiedDate)
@@ -60,6 +61,24 @@ class StaleEvaluationRequestTest extends CandidateTestSetup {
   }
 
   @Test
+  void shouldUpdateCandidateWhenEvaluatedVersionHasNoModifiedDate() {
+    var request = randomUpsertRequestBuilder().build();
+    var detailsWithoutModifiedDate =
+        new PublicationDetailsDtoBuilder(request.publicationDetails())
+            .withModifiedDate(null)
+            .build();
+    var candidate =
+        scenario.upsertCandidate(
+            fromRequest(request).withPublicationDetails(detailsWithoutModifiedDate).build());
+    assertThat(candidate.publicationDetails().modifiedDate()).isNull();
+
+    candidateService.upsertCandidate(request);
+
+    var persistedCandidate = candidateService.getCandidateByIdentifier(candidate.identifier());
+    assertThat(persistedCandidate.revision()).isGreaterThan(candidate.revision());
+  }
+
+  @Test
   void shouldUpdateToNonCandidateAndKeepEvaluatedDateWhenRequestHasNoModifiedDate() {
     var candidate = setupRandomApplicableCandidate(scenario);
     var requestWithoutModifiedDate =
@@ -78,7 +97,7 @@ class StaleEvaluationRequestTest extends CandidateTestSetup {
     var olderRequest = randomUpsertRequestBuilder().build();
     var candidate = scenario.upsertCandidate(olderRequest);
     var newerModifiedDate =
-        olderRequest.publicationDetails().modifiedDate().plusSeconds(SECONDS_OLDER);
+        olderRequest.publicationDetails().modifiedDate().plusSeconds(SECONDS_BETWEEN_VERSIONS);
     candidateService.updateCandidate(
         new UpsertNonNviCandidateRequest(candidate.getPublicationId(), newerModifiedDate));
     var nonCandidate = candidateService.getCandidateByIdentifier(candidate.identifier());
@@ -94,7 +113,7 @@ class StaleEvaluationRequestTest extends CandidateTestSetup {
   void shouldKeepCandidateWhenNonCandidateRequestIsOlderThanEvaluatedVersion() {
     var candidate = setupRandomApplicableCandidate(scenario);
     var olderModifiedDate =
-        candidate.publicationDetails().modifiedDate().minusSeconds(SECONDS_OLDER);
+        candidate.publicationDetails().modifiedDate().minusSeconds(SECONDS_BETWEEN_VERSIONS);
     var olderRequest =
         new UpsertNonNviCandidateRequest(candidate.getPublicationId(), olderModifiedDate);
 
