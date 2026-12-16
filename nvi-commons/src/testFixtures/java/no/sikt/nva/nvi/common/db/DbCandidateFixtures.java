@@ -105,7 +105,6 @@ public final class DbCandidateFixtures {
             .applicable(dtoPublicationDetails.isApplicable())
             .creators(dbCreators)
             .createdDate(createdDate)
-            .evaluatedPublicationModifiedDate(dtoPublicationDetails.modifiedDate())
             .build();
     return CandidateDao.builder()
         .identifier(candidateIdentifier)

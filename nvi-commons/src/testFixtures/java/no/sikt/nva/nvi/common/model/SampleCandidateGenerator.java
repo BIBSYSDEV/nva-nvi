@@ -76,7 +76,6 @@ public final class SampleCandidateGenerator {
         null,
         null,
         null,
-        null,
         null);
   }
 
