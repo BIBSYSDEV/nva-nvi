@@ -74,6 +74,23 @@ class StaleEvaluationRequestTest extends CandidateTestSetup {
   }
 
   @Test
+  void shouldKeepNonCandidateWhenUpsertRequestIsOlderThanNonCandidateRequest() {
+    var olderRequest = randomUpsertRequestBuilder().build();
+    var candidate = scenario.upsertCandidate(olderRequest);
+    var newerModifiedDate =
+        olderRequest.publicationDetails().modifiedDate().plusSeconds(SECONDS_OLDER);
+    candidateService.updateCandidate(
+        new UpsertNonNviCandidateRequest(candidate.getPublicationId(), newerModifiedDate));
+    var nonCandidate = candidateService.getCandidateByIdentifier(candidate.identifier());
+
+    candidateService.upsertCandidate(olderRequest);
+
+    var persistedCandidate = candidateService.getCandidateByIdentifier(candidate.identifier());
+    assertThat(persistedCandidate.isApplicable()).isFalse();
+    assertThat(persistedCandidate.revision()).isEqualTo(nonCandidate.revision());
+  }
+
+  @Test
   void shouldKeepCandidateWhenNonCandidateRequestIsOlderThanEvaluatedVersion() {
     var candidate = setupRandomApplicableCandidate(scenario);
     var olderModifiedDate =
