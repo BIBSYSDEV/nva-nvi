@@ -134,6 +134,29 @@ class EvaluateNviCandidateWithSyntheticDataTest extends EvaluationTest {
   }
 
   @Test
+  void shouldKeepNonCandidateWhenOlderPublishedVersionIsEvaluatedAfterNewerUnpublishedVersion() {
+    factory.withContributor(verifiedCreatorFrom(nviOrganization));
+    var firstModifiedDate = Instant.now().minusSeconds(120);
+    var firstPublishedVersion =
+        factory.getExpandedPublicationBuilder().withModifiedDate(firstModifiedDate.toString());
+    var delayedPublishedVersion =
+        factory
+            .getExpandedPublicationBuilder()
+            .withModifiedDate(firstModifiedDate.plusSeconds(60).toString());
+    var latestUnpublishedVersion =
+        factory
+            .getExpandedPublicationBuilder()
+            .withStatus("UNPUBLISHED")
+            .withModifiedDate(firstModifiedDate.plusSeconds(120).toString());
+
+    handleEvaluation(firstPublishedVersion.build().toJsonString());
+    handleEvaluation(latestUnpublishedVersion.build().toJsonString());
+    handleEvaluation(delayedPublishedVersion.build().toJsonString());
+
+    assertThatPublicationIsNonCandidate(publicationId);
+  }
+
+  @Test
   void shouldPersistHandleFromHandleField() {
     var expectedHandle = randomUri();
     factory.withContributor(verifiedCreatorFrom(nviOrganization)).withHandle(expectedHandle);

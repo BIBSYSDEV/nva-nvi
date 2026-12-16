@@ -9,6 +9,7 @@ import static no.unit.nva.testutils.RandomDataGenerator.randomString;
 import static no.unit.nva.testutils.RandomDataGenerator.randomUri;
 
 import java.net.URI;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -27,7 +28,7 @@ public final class UpsertRequestFixtures {
   private UpsertRequestFixtures() {}
 
   public static UpsertNonNviCandidateRequest createUpsertNonCandidateRequest(URI publicationId) {
-    return new UpsertNonNviCandidateRequest(publicationId);
+    return new UpsertNonNviCandidateRequest(publicationId, Instant.now());
   }
 
   public static UpdateStatusRequest createUpdateStatusRequest(

@@ -102,7 +102,7 @@ public class EvaluatorService {
 
     // Check that the publication meets the basic requirements to be a candidate
     if (isNonCandidate(publication)) {
-      return createNonNviCandidateMessage(publication.id());
+      return createNonNviCandidateMessage(publication);
     }
 
     // Check that the publication has NVI creators
@@ -110,13 +110,13 @@ public class EvaluatorService {
     var creators = getNviCreatorsWithNviInstitutions(customers, publication);
     if (creators.isEmpty()) {
       LOGGER.info("Publication has no NVI creators");
-      return createNonNviCandidateMessage(publication.id());
+      return createNonNviCandidateMessage(publication);
     }
 
     // Check that the publication can be a candidate in the target period
     if (!canEvaluateInPeriod(candidateAndPeriods, publication.publicationDate())) {
       LOGGER.info("Publication is not applicable in the target period");
-      return createNonNviCandidateMessage(publication.id());
+      return createNonNviCandidateMessage(publication);
     }
 
     var nviCandidate =
@@ -241,9 +241,11 @@ public class EvaluatorService {
     return attempt(() -> Year.parse(publication.publicationDate().year())).isFailure();
   }
 
-  private Optional<CandidateEvaluatedMessage> createNonNviCandidateMessage(URI publicationId) {
-    LOGGER.info(NON_NVI_CANDIDATE_MESSAGE, publicationId);
-    var nonCandidate = new UpsertNonNviCandidateRequest(publicationId);
+  private Optional<CandidateEvaluatedMessage> createNonNviCandidateMessage(
+      PublicationDto publication) {
+    LOGGER.info(NON_NVI_CANDIDATE_MESSAGE, publication.id());
+    var nonCandidate =
+        new UpsertNonNviCandidateRequest(publication.id(), publication.modifiedDate());
     return Optional.of(CandidateEvaluatedMessage.builder().withCandidateType(nonCandidate).build());
   }
 
