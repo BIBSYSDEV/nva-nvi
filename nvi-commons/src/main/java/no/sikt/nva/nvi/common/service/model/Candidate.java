@@ -69,6 +69,7 @@ public record Candidate(
     Instant modifiedDate,
     ReportStatus reportStatus,
     Instant reportedDate,
+    Instant evaluatedPublicationModifiedDate,
     Long revision,
     UUID version) {
 
@@ -104,6 +105,7 @@ public record Candidate(
         .withModifiedDate(dbCandidate.modifiedDate())
         .withReportStatus(dbCandidate.reportStatus())
         .withReportedDate(dbCandidate.reportedDate())
+        .withEvaluatedPublicationModifiedDate(findEvaluatedPublicationModifiedDate(dbCandidate))
         .withRevision(candidateDao.revision())
         .withVersion(version)
         .build();
@@ -130,6 +132,7 @@ public record Candidate(
         .withPublicationDetails(PublicationDetails.from(request))
         .withCreatedDate(createdAt)
         .withModifiedDate(createdAt)
+        .withEvaluatedPublicationModifiedDate(request.publicationDetails().modifiedDate())
         .build();
   }
 
@@ -150,6 +153,7 @@ public record Candidate(
         .withPublicationDetails(PublicationDetails.from(request))
         .withPeriod(targetPeriod)
         .withModifiedDate(Instant.now())
+        .withEvaluatedPublicationModifiedDate(request.publicationDetails().modifiedDate())
         .build();
   }
 
@@ -165,11 +169,12 @@ public record Candidate(
       throw new IllegalCandidateUpdateException(CANDIDATE_IN_CLOSED_PERIOD);
     }
     return copy()
-        .withPublicationDetails(publicationDetailsModifiedAt(publicationModifiedDate))
         .withPeriod(null)
         .withApplicable(false)
         .withApprovals(emptyMap())
         .withModifiedDate(Instant.now())
+        .withEvaluatedPublicationModifiedDate(
+            Optional.ofNullable(publicationModifiedDate).orElse(evaluatedPublicationModifiedDate))
         .build();
   }
 
@@ -219,6 +224,7 @@ public record Candidate(
             .modifiedDate(modifiedDate)
             .reportStatus(reportStatus)
             .reportedDate(reportedDate)
+            .evaluatedPublicationModifiedDate(evaluatedPublicationModifiedDate)
             .build();
     var periodYear = getPeriod().map(NviPeriod::publishingYear).map(Object::toString).orElse(null);
     var daoVersion = getVersion().map(Object::toString).orElse(null);
@@ -535,6 +541,7 @@ public record Candidate(
         .withPeriod(period())
         .withReportStatus(reportStatus())
         .withReportedDate(reportedDate())
+        .withEvaluatedPublicationModifiedDate(evaluatedPublicationModifiedDate())
         .withModifiedDate(modifiedDate())
         .withCreatedDate(createdDate())
         .withPointCalculation(pointCalculation())
@@ -558,10 +565,9 @@ public record Candidate(
     return Optional.of(updatedApproval);
   }
 
-  private PublicationDetails publicationDetailsModifiedAt(Instant publicationModifiedDate) {
-    return Optional.ofNullable(publicationModifiedDate)
-        .map(modifiedAt -> publicationDetails.copy().withModifiedDate(modifiedAt).build())
-        .orElse(publicationDetails);
+  private static Instant findEvaluatedPublicationModifiedDate(DbCandidate dbCandidate) {
+    return Optional.ofNullable(dbCandidate.evaluatedPublicationModifiedDate())
+        .orElse(dbCandidate.publicationDetails().modifiedDate());
   }
 
   private boolean isDispute() {
@@ -608,6 +614,7 @@ public record Candidate(
     private Instant modifiedDate;
     private ReportStatus reportStatus;
     private Instant reportedDate;
+    private Instant evaluatedPublicationModifiedDate;
     private Long revision;
     private UUID version;
 
@@ -668,6 +675,11 @@ public record Candidate(
       return this;
     }
 
+    public Builder withEvaluatedPublicationModifiedDate(Instant evaluatedPublicationModifiedDate) {
+      this.evaluatedPublicationModifiedDate = evaluatedPublicationModifiedDate;
+      return this;
+    }
+
     public Builder withRevision(Long revision) {
       this.revision = revision;
       return this;
@@ -691,6 +703,7 @@ public record Candidate(
           modifiedDate,
           reportStatus,
           reportedDate,
+          evaluatedPublicationModifiedDate,
           revision,
           version);
     }

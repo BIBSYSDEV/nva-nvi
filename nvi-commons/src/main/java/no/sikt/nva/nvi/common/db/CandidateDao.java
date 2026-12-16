@@ -354,7 +354,8 @@ public final class CandidateDao extends Dao {
       Instant createdDate,
       Instant modifiedDate,
       ReportStatus reportStatus,
-      Instant reportedDate) {
+      Instant reportedDate,
+      Instant evaluatedPublicationModifiedDate) {
 
     public static Builder builder() {
       return new Builder();
@@ -370,7 +371,8 @@ public final class CandidateDao extends Dao {
           .createdDate(createdDate)
           .modifiedDate(modifiedDate)
           .reportStatus(reportStatus)
-          .reportedDate(reportedDate);
+          .reportedDate(reportedDate)
+          .evaluatedPublicationModifiedDate(evaluatedPublicationModifiedDate);
     }
 
     @DynamoDbIgnore
@@ -388,6 +390,7 @@ public final class CandidateDao extends Dao {
       private Instant builderModifiedDate;
       private ReportStatus builderReportStatus;
       private Instant builderReportedDate;
+      private Instant builderEvaluatedPublicationModifiedDate;
 
       private Builder() {}
 
@@ -431,6 +434,11 @@ public final class CandidateDao extends Dao {
         return this;
       }
 
+      public Builder evaluatedPublicationModifiedDate(Instant evaluatedPublicationModifiedDate) {
+        this.builderEvaluatedPublicationModifiedDate = evaluatedPublicationModifiedDate;
+        return this;
+      }
+
       public DbCandidate build() {
         return new DbCandidate(
             builderPointCalculation,
@@ -440,7 +448,8 @@ public final class CandidateDao extends Dao {
             builderCreatedDate,
             builderModifiedDate,
             builderReportStatus,
-            builderReportedDate);
+            builderReportedDate,
+            builderEvaluatedPublicationModifiedDate);
       }
     }
   }
