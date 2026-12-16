@@ -189,9 +189,9 @@ public class EvaluatorService {
 
   private static boolean isOlderThanEvaluatedVersion(
       CandidateAndPeriods candidateAndPeriods, PublicationDto publication) {
-    return findEvaluatedModifiedDate(candidateAndPeriods)
-        .filter(evaluatedModifiedDate -> nonNull(publication.modifiedDate()))
-        .map(evaluatedModifiedDate -> evaluatedModifiedDate.isAfter(publication.modifiedDate()))
+    return candidateAndPeriods
+        .getCandidate()
+        .map(candidate -> candidate.isEvaluatedFromNewerVersionThan(publication.modifiedDate()))
         .orElse(false);
   }
 

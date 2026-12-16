@@ -173,6 +173,13 @@ public record Candidate(
         .build();
   }
 
+  public boolean isEvaluatedFromNewerVersionThan(Instant publicationModifiedDate) {
+    var evaluatedModifiedDate = publicationDetails.modifiedDate();
+    return nonNull(evaluatedModifiedDate)
+        && nonNull(publicationModifiedDate)
+        && evaluatedModifiedDate.isAfter(publicationModifiedDate);
+  }
+
   public boolean isReportable() {
     if (!applicable()) {
       LOGGER.warn("Candidate {} is not reportable: not applicable", identifier);

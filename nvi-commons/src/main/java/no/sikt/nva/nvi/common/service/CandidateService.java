@@ -39,6 +39,8 @@ import org.slf4j.LoggerFactory;
 public class CandidateService {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(CandidateService.class);
+  private static final String STALE_REQUEST_MESSAGE =
+      "Skipping update for publicationId={}: candidate is evaluated from a newer version";
   private final CandidateRepository candidateRepository;
   private final NviPeriodService periodService;
 
@@ -93,6 +95,10 @@ public class CandidateService {
 
   private void updateCandidate(
       UpsertNviCandidateRequest request, Candidate candidate, NviPeriod targetPeriod) {
+    if (candidate.isEvaluatedFromNewerVersionThan(request.publicationDetails().modifiedDate())) {
+      LOGGER.info(STALE_REQUEST_MESSAGE, request.publicationId());
+      return;
+    }
     var updatedCandidate = candidate.apply(request, targetPeriod);
     var resetReasons = findResetReasons(request, candidate);
     var shouldResetAllApprovals =
@@ -128,6 +134,8 @@ public class CandidateService {
 
     if (optionalCandidate.isEmpty()) {
       LOGGER.warn("No candidate found for publicationId={}", publicationId);
+    } else if (optionalCandidate.get().isEvaluatedFromNewerVersionThan(request.modifiedDate())) {
+      LOGGER.info(STALE_REQUEST_MESSAGE, publicationId);
     } else {
       var candidate = optionalCandidate.get();
       var updatedCandidate = candidate.updateToNonCandidate(request.modifiedDate());

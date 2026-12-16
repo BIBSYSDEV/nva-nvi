@@ -1,0 +1,47 @@
+package no.sikt.nva.nvi.common.service;
+
+import static no.sikt.nva.nvi.common.UpsertRequestBuilder.fromRequest;
+import static no.sikt.nva.nvi.common.UpsertRequestBuilder.randomUpsertRequestBuilder;
+import static no.sikt.nva.nvi.common.model.CandidateFixtures.setupRandomApplicableCandidate;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import no.sikt.nva.nvi.common.dto.PublicationDetailsDtoBuilder;
+import no.sikt.nva.nvi.common.dto.UpsertNonNviCandidateRequest;
+import org.junit.jupiter.api.Test;
+
+class StaleEvaluationRequestTest extends CandidateTestSetup {
+
+  private static final int SECONDS_OLDER = 60;
+
+  @Test
+  void shouldKeepCandidateWhenUpsertRequestIsOlderThanEvaluatedVersion() {
+    var request = randomUpsertRequestBuilder().build();
+    var candidate = scenario.upsertCandidate(request);
+    var olderModifiedDate = request.publicationDetails().modifiedDate().minusSeconds(SECONDS_OLDER);
+    var olderDetails =
+        new PublicationDetailsDtoBuilder(request.publicationDetails())
+            .withModifiedDate(olderModifiedDate)
+            .build();
+    var olderRequest = fromRequest(request).withPublicationDetails(olderDetails).build();
+
+    candidateService.upsertCandidate(olderRequest);
+
+    var persistedCandidate = candidateService.getCandidateByIdentifier(candidate.identifier());
+    assertThat(persistedCandidate.revision()).isEqualTo(candidate.revision());
+  }
+
+  @Test
+  void shouldKeepCandidateWhenNonCandidateRequestIsOlderThanEvaluatedVersion() {
+    var candidate = setupRandomApplicableCandidate(scenario);
+    var olderModifiedDate =
+        candidate.publicationDetails().modifiedDate().minusSeconds(SECONDS_OLDER);
+    var olderRequest =
+        new UpsertNonNviCandidateRequest(candidate.getPublicationId(), olderModifiedDate);
+
+    candidateService.updateCandidate(olderRequest);
+
+    var persistedCandidate = candidateService.getCandidateByIdentifier(candidate.identifier());
+    assertThat(persistedCandidate.isApplicable()).isTrue();
+    assertThat(persistedCandidate.revision()).isEqualTo(candidate.revision());
+  }
+}
