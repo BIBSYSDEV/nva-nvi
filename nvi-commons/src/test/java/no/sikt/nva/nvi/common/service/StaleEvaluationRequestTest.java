@@ -31,6 +31,18 @@ class StaleEvaluationRequestTest extends CandidateTestSetup {
   }
 
   @Test
+  void shouldUpdateCandidateWhenUpsertRequestIsFromSameVersionAsEvaluatedVersion() {
+    var request = randomUpsertRequestBuilder().build();
+    var candidate = scenario.upsertCandidate(request);
+    var requestFromSameVersion = fromRequest(request).build();
+
+    candidateService.upsertCandidate(requestFromSameVersion);
+
+    var persistedCandidate = candidateService.getCandidateByIdentifier(candidate.identifier());
+    assertThat(persistedCandidate.revision()).isGreaterThan(candidate.revision());
+  }
+
+  @Test
   void shouldKeepCandidateWhenNonCandidateRequestIsOlderThanEvaluatedVersion() {
     var candidate = setupRandomApplicableCandidate(scenario);
     var olderModifiedDate =
