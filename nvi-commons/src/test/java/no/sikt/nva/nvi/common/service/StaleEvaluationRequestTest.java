@@ -43,6 +43,37 @@ class StaleEvaluationRequestTest extends CandidateTestSetup {
   }
 
   @Test
+  void shouldUpdateCandidateWhenUpsertRequestHasNoModifiedDate() {
+    var request = randomUpsertRequestBuilder().build();
+    var candidate = scenario.upsertCandidate(request);
+    var detailsWithoutModifiedDate =
+        new PublicationDetailsDtoBuilder(request.publicationDetails())
+            .withModifiedDate(null)
+            .build();
+    var requestWithoutModifiedDate =
+        fromRequest(request).withPublicationDetails(detailsWithoutModifiedDate).build();
+
+    candidateService.upsertCandidate(requestWithoutModifiedDate);
+
+    var persistedCandidate = candidateService.getCandidateByIdentifier(candidate.identifier());
+    assertThat(persistedCandidate.revision()).isGreaterThan(candidate.revision());
+  }
+
+  @Test
+  void shouldUpdateToNonCandidateAndKeepEvaluatedDateWhenRequestHasNoModifiedDate() {
+    var candidate = setupRandomApplicableCandidate(scenario);
+    var requestWithoutModifiedDate =
+        new UpsertNonNviCandidateRequest(candidate.getPublicationId(), null);
+
+    candidateService.updateCandidate(requestWithoutModifiedDate);
+
+    var persistedCandidate = candidateService.getCandidateByIdentifier(candidate.identifier());
+    assertThat(persistedCandidate.isApplicable()).isFalse();
+    assertThat(persistedCandidate.evaluatedPublicationModifiedDate())
+        .isEqualTo(candidate.evaluatedPublicationModifiedDate());
+  }
+
+  @Test
   void shouldKeepCandidateWhenNonCandidateRequestIsOlderThanEvaluatedVersion() {
     var candidate = setupRandomApplicableCandidate(scenario);
     var olderModifiedDate =
