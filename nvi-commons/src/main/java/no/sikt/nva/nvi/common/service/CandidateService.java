@@ -130,7 +130,7 @@ public class CandidateService {
       LOGGER.warn("No candidate found for publicationId={}", publicationId);
     } else {
       var candidate = optionalCandidate.get();
-      var updatedCandidate = candidate.updateToNonCandidate();
+      var updatedCandidate = candidate.updateToNonCandidate(request.modifiedDate());
       var approvalsToDelete = candidate.approvals().values().stream().map(Approval::toDao).toList();
 
       candidateRepository.updateCandidateAggregate(

@@ -519,7 +519,8 @@ class CandidateTest extends CandidateTestSetup {
     var candidateInClosedPeriod = candidateService.getCandidateByIdentifier(candidate.identifier());
 
     assertThrows(
-        IllegalCandidateUpdateException.class, candidateInClosedPeriod::updateToNonCandidate);
+        IllegalCandidateUpdateException.class,
+        () -> candidateInClosedPeriod.updateToNonCandidate(Instant.now()));
   }
 
   @Test

@@ -805,7 +805,7 @@ class EvaluateNviCandidateHandlerTest extends EvaluationTest {
           factory
               .withContributor(verifiedCreatorFrom(nviOrganization))
               .withPublicationDate(openPeriod);
-      setupCandidateMatchingPublication(publicationFactory.getExpandedPublication());
+      setupExistingCandidateForPublication(publicationFactory);
 
       var updatedPublication = publicationFactory.withPublicationDate(nonPeriod);
       handleEvaluation(updatedPublication);

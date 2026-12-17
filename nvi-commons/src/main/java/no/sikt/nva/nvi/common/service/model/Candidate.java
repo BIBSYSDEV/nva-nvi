@@ -155,9 +155,12 @@ public record Candidate(
 
   /**
    * Returns a copy of the Candidate with relevant fields removed/reset. Other data, such as
-   * publication details and curator notes, is kept.
+   * publication details and curator notes, is kept. The exception is the modified date in the
+   * publication details: it is set to that of the evaluated publication, so that an older version
+   * evaluated later can be recognized as stale. The rest of the publication details still describe
+   * the version last evaluated as a candidate.
    */
-  public Candidate updateToNonCandidate() {
+  public Candidate updateToNonCandidate(Instant publicationModifiedDate) {
     if (isReported()) {
       throw new IllegalCandidateUpdateException(CANDIDATE_IS_REPORTED);
     }
@@ -165,6 +168,7 @@ public record Candidate(
       throw new IllegalCandidateUpdateException(CANDIDATE_IN_CLOSED_PERIOD);
     }
     return copy()
+        .withPublicationDetails(publicationDetailsModifiedAt(publicationModifiedDate))
         .withPeriod(null)
         .withApplicable(false)
         .withApprovals(emptyMap())
@@ -555,6 +559,12 @@ public record Candidate(
     }
     var updatedApproval = approval.withAssignee(new UpdateAssigneeRequest(institutionId, username));
     return Optional.of(updatedApproval);
+  }
+
+  private PublicationDetails publicationDetailsModifiedAt(Instant publicationModifiedDate) {
+    return Optional.ofNullable(publicationModifiedDate)
+        .map(modifiedAt -> publicationDetails.copy().withModifiedDate(modifiedAt).build())
+        .orElse(publicationDetails);
   }
 
   private boolean isDispute() {
