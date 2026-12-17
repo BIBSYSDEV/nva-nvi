@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,7 @@ import no.sikt.nva.nvi.common.UpsertRequestBuilder;
 import no.sikt.nva.nvi.common.client.model.Organization;
 import no.sikt.nva.nvi.common.dto.PointCalculationDtoBuilder;
 import no.sikt.nva.nvi.common.dto.PublicationChannelDto;
+import no.sikt.nva.nvi.common.dto.PublicationDetailsDtoBuilder;
 import no.sikt.nva.nvi.common.dto.UpsertNviCandidateRequest;
 import no.sikt.nva.nvi.common.model.ChannelType;
 import no.sikt.nva.nvi.common.model.InstanceType;
@@ -568,9 +570,15 @@ class CandidateApprovalTest extends CandidateTestSetup {
     var candidate = scenario.upsertCandidate(upsertCandidateRequest);
     candidateService.updateCandidate(createUpsertNonCandidateRequest(candidate.getPublicationId()));
 
-    var updatedCandidate =
-        scenario.upsertCandidate(
-            createNewUpsertRequestNotAffectingApprovals(upsertCandidateRequest));
+    var newerPublicationDetails =
+        new PublicationDetailsDtoBuilder(upsertCandidateRequest.publicationDetails())
+            .withModifiedDate(Instant.now())
+            .build();
+    var newerUpsertRequest =
+        fromRequest(createNewUpsertRequestNotAffectingApprovals(upsertCandidateRequest))
+            .withPublicationDetails(newerPublicationDetails)
+            .build();
+    var updatedCandidate = scenario.upsertCandidate(newerUpsertRequest);
 
     assertTrue(updatedCandidate.isApplicable());
     assertThat(updatedCandidate.approvals().values())
