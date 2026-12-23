@@ -3,8 +3,8 @@ package no.sikt.nva.nvi.index.query;
 import static no.sikt.nva.nvi.common.utils.JsonUtils.jsonPathOf;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.existsQuery;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.fieldValueQuery;
+import static no.sikt.nva.nvi.index.utils.QueryFunctions.matchAnyOf;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.matchAtLeastOne;
-import static no.sikt.nva.nvi.index.utils.QueryFunctions.mustMatch;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.mustNotMatch;
 import static no.sikt.nva.nvi.index.utils.QueryFunctions.nestedQuery;
 import static no.sikt.nva.nvi.index.utils.SearchConstants.APPROVALS;
@@ -18,7 +18,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import no.sikt.nva.nvi.index.model.document.ApprovalStatus;
-import no.sikt.nva.nvi.index.utils.QueryFunctions;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
 import org.opensearch.client.opensearch._types.query_dsl.QueryBuilders;
 
@@ -37,11 +36,10 @@ public record ApprovalQuery(
       }
       return Optional.of(nestedQuery(APPROVALS, approvalBelongsTo(topLevelOrganization)));
     }
-    return Optional.of(
-        nestedQuery(
-            APPROVALS,
-            approvalBelongsTo(topLevelOrganization),
-            mustMatch(subQueries.toArray(Query[]::new))));
+    var approvalQueries =
+        Stream.concat(Stream.of(approvalBelongsTo(topLevelOrganization)), subQueries.stream())
+            .toArray(Query[]::new);
+    return Optional.of(nestedQuery(APPROVALS, approvalQueries));
   }
 
   public static Query approvalBelongsTo(String organization) {
@@ -60,9 +58,7 @@ public record ApprovalQuery(
   }
 
   private Optional<Query> statusQuery() {
-    return allowedStatuses.stream()
-        .map(ApprovalQuery::approvalStatusIs)
-        .reduce(QueryFunctions::matchAtLeastOne);
+    return matchAnyOf(allowedStatuses.stream().map(ApprovalQuery::approvalStatusIs).toList());
   }
 
   private Optional<Query> assigneeQuery() {
@@ -77,7 +73,7 @@ public record ApprovalQuery(
     if (!excludeUnassigned) {
       return Optional.empty();
     }
-    return Optional.of(mustNotMatch(approvalIsUnassigned()));
+    return Optional.of(approvalIsAssigned());
   }
 
   private static Query approvalIsAssignedTo(String username) {
@@ -88,7 +84,11 @@ public record ApprovalQuery(
         .toQuery();
   }
 
+  private static Query approvalIsAssigned() {
+    return existsQuery(jsonPathOf(APPROVALS, ASSIGNEE));
+  }
+
   private static Query approvalIsUnassigned() {
-    return mustNotMatch(existsQuery(jsonPathOf(APPROVALS, ASSIGNEE)));
+    return mustNotMatch(approvalIsAssigned());
   }
 }

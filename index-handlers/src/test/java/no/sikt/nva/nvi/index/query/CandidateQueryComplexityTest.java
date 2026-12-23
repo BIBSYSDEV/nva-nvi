@@ -24,7 +24,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 class CandidateQueryComplexityTest {
 
   private static final int MAX_NESTED_QUERIES = 3;
-  private static final int MAX_DEPTH = 8;
+  private static final int MAX_DEPTH = 6;
   private static final List<String> AFFILIATION_IDENTIFIERS =
       List.of("194.0.0.0", "194.63.0.0", "194.64.0.0", "194.65.0.0", "194.66.0.0");
   private static final String USERNAME = "curator@194";
