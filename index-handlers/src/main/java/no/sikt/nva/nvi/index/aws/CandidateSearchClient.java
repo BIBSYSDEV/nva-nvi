@@ -44,7 +44,6 @@ public class CandidateSearchClient implements SearchClient<NviCandidateIndexDocu
 
   private static final String INDEX_NOT_FOUND_EXCEPTION = "index_not_found_exception";
   private static final Logger LOGGER = LoggerFactory.getLogger(CandidateSearchClient.class);
-  private static final int MAX_QUERY_SIZE = 150;
   private final OpenSearchClient client;
   private final String indexName;
 
@@ -86,23 +85,9 @@ public class CandidateSearchClient implements SearchClient<NviCandidateIndexDocu
   @Override
   public SearchResponse<NviCandidateIndexDocument> search(
       CandidateSearchParameters candidateSearchParameters) throws IOException {
-    var query = constructSearchRequest(candidateSearchParameters);
-    logQueryDetails(query);
-    return client.search(query, NviCandidateIndexDocument.class);
-  }
-
-  private void logQueryDetails(SearchRequest query) {
-    var queryString = query.toJsonString();
-    var estimatedQueryComplexity = (int) queryString.chars().filter(ch -> '{' == ch).count();
-    if (estimatedQueryComplexity > MAX_QUERY_SIZE) {
-      LOGGER.warn(
-          "Query complexity ({} nested objects) exceeds recommended limit of {}."
-              + "Consider simplifying query structure",
-          estimatedQueryComplexity,
-          MAX_QUERY_SIZE);
-    }
-    LOGGER.debug("Executing query with {} nested objects", estimatedQueryComplexity);
-    LOGGER.trace("Executing query: {}", queryString);
+    var searchRequest = constructSearchRequest(candidateSearchParameters);
+    LOGGER.atTrace().addArgument(searchRequest::toJsonString).log("Executing query: {}");
+    return client.search(searchRequest, NviCandidateIndexDocument.class);
   }
 
   @Override
